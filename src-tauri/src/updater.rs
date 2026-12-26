@@ -227,13 +227,23 @@ impl PayloadWriter<'_> {
             raw
         };
         let (engine, pt, psiphon) = payload_names(self.target);
+        let license_file = name.strip_prefix("LICENSES/").filter(|base| {
+            !base.is_empty()
+                && !base.contains('/')
+                && !base.contains('\\')
+                && *base != "."
+                && *base != ".."
+                && !base.starts_with('.')
+        });
         let allowed = name == engine
             || name == pt
             || name == psiphon
             || name == "pt"
+            || name == "LICENSES"
+            || license_file.is_some()
             || (self.target.starts_with("windows-") && name == "run-aether.bat");
         if !allowed
-            || directory != (name == "pt")
+            || directory != (name == "pt" || name == "LICENSES")
             || !regular
             || name.starts_with('/')
             || name.contains('\\')
@@ -265,10 +275,13 @@ impl PayloadWriter<'_> {
         if bytes.len() as u64 != size {
             return Err("Truncated archive member".into());
         }
-        if name != engine && name != pt && name != psiphon {
+        let executable = name == engine || name == pt || name == psiphon;
+        if !executable && license_file.is_none() {
             return Ok(());
         }
-        check_architecture(&bytes, self.target)?;
+        if executable {
+            check_architecture(&bytes, self.target)?;
+        }
         let path = self.dest.join(name);
         std::fs::create_dir_all(path.parent().ok_or("Payload has no parent")?)
             .map_err(|e| e.to_string())?;
@@ -282,7 +295,8 @@ impl PayloadWriter<'_> {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))
+            let mode = if executable { 0o755 } else { 0o644 };
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(mode))
                 .map_err(|e| e.to_string())?;
         }
         Ok(())
@@ -510,7 +524,7 @@ mod tests {
 
     #[test]
     fn pinned_manifest_and_platforms() {
-        assert_eq!(expected_version(), "2.1.0");
+        assert_eq!(expected_version(), "2.5.0");
         assert_eq!(engine_release().assets.len(), 5);
         assert!(engine_release().assets["linux-x86_64"]
             .name
@@ -526,8 +540,10 @@ mod tests {
             ("pt/lyrebird.exe", &bytes),
             ("pt/psiphon-tunnel-core.exe", &bytes),
             ("run-aether.bat", b"upstream launcher"),
+            ("LICENSES/aether-LICENSE.txt", b"agpl"),
+            ("LICENSES/THIRD-PARTY-NOTICES.txt", b"notices"),
         ]);
-        let dest = temp.0.join("engine-2.1.0");
+        let dest = temp.0.join("engine-2.5.0");
         assert_eq!(
             install_archive(&archive, &asset(&archive), "windows-x86_64", &dest).unwrap(),
             dest.join("aether.exe")
@@ -537,7 +553,35 @@ mod tests {
             std::fs::read(dest.join("pt/psiphon-tunnel-core.exe")).unwrap(),
             bytes
         );
+        assert_eq!(
+            std::fs::read(dest.join("LICENSES/aether-LICENSE.txt")).unwrap(),
+            b"agpl"
+        );
         assert!(!dest.join("run-aether.bat").exists());
+    }
+
+    #[test]
+    fn rejects_unsafe_license_members() {
+        let temp = Temp::new();
+        let mut writer = PayloadWriter {
+            dest: &temp.0,
+            target: "windows-x86_64",
+            seen: Default::default(),
+            total: 0,
+        };
+        for name in [
+            "LICENSES/../aether.exe",
+            "LICENSES/a/b.txt",
+            "LICENSES/.hidden",
+            "LICENSES/",
+        ] {
+            assert!(
+                writer
+                    .entry(name, false, true, 0, &mut std::io::empty())
+                    .is_err(),
+                "{name}"
+            );
+        }
     }
 
     #[test]

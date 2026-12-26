@@ -34,6 +34,21 @@ pub fn disconnect(app: AppHandle, state: State<AppState>) -> Result<(), AetherEr
 }
 
 #[tauri::command]
+pub async fn register_identities(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    kind: String,
+    profile_override: Option<ConnectionProfile>,
+) -> Result<String, AetherError> {
+    let manager = state.manager.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        aether::register_identities(app, manager, kind, profile_override)
+    })
+    .await
+    .map_err(|e| AetherError::Internal(e.to_string()))?
+}
+
+#[tauri::command]
 pub fn send_input(app: AppHandle, state: State<AppState>, line: String) -> Result<(), AetherError> {
     aether::send_input(&app, &state.manager, line)
 }

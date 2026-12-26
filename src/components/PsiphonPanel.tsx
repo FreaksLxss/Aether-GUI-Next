@@ -5,7 +5,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FieldRow } from "@/components/ui/panel-section";
 import { useConnectionStore } from "@/state/connectionStore";
 import type { EnginePsiphonMode, PsiphonShape } from "@/types/connection";
-import { validateEngineTorBind, validateCountry } from "@/lib/validators";
+import { validateEngineTorBind, validateCountry, validateCdnSets } from "@/lib/validators";
+import { NumberSetting, TextSetting } from "@/components/EngineField";
 
 const MODE_OPTIONS: { value: EnginePsiphonMode; label: string; desc: string }[] = [
   { value: "disabled", label: "Disabled", desc: "No engine Psiphon" },
@@ -33,7 +34,7 @@ export function PsiphonPanel() {
   const enabled = profile.engine_psiphon_mode !== "disabled";
   const showBind = enabled && profile.engine_psiphon_mode !== "psiphon-only";
   const reverseConflict = profile.engine_psiphon_mode === "psiphon-reverse"
-    && (profile.protocol === "wireguard" || profile.protocol === "gool");
+    && (profile.protocol === "wireguard" || (profile.protocol === "gool" && profile.gool_classic));
   const primaryConflict =
     (profile.engine_psiphon_mode === "psiphon-only" && profile.engine_tor_mode !== "disabled")
     || (profile.engine_tor_mode === "tor-only" && profile.engine_psiphon_mode !== "disabled")
@@ -51,7 +52,7 @@ export function PsiphonPanel() {
         </p>
       </div>
 
-      <FieldRow label="Mode (Aether ≥2.1.0)" tooltip="Built-in Psiphon. Reverse dials the tunnel through Psiphon so it runs MASQUE over HTTP/2, incompatible with WireGuard/gool. Only-modes XOR with engine Tor — both need the primary listener.">
+      <FieldRow label="Mode (Aether ≥2.1.0)" tooltip="Built-in Psiphon. Reverse dials the tunnel through Psiphon so it runs MASQUE over HTTP/2, incompatible with WireGuard and classic gool; gool over MASQUE and MiM are carried over HTTP/2. Only-modes XOR with engine Tor — both need the primary listener.">
         <Select value={profile.engine_psiphon_mode} onValueChange={(v) => setEnginePsiphonMode(v as EnginePsiphonMode)} disabled={locked}>
           <SelectTrigger className="w-full justify-start gap-2 rounded-[35px] bg-black/20 px-3 py-5 text-xs font-medium text-foreground ring-1 ring-white/[0.07] disabled:opacity-50 [&>span]:flex-1 [&>span]:text-left [&>svg]:ml-auto" aria-label="Engine Psiphon mode">
             <SelectValue />
@@ -82,7 +83,7 @@ export function PsiphonPanel() {
       )}
       {reverseConflict && (
         <div className="flex items-center gap-1.5 rounded-[35px] bg-destructive/10 px-2.5 py-2 text-[11px] text-status-error ring-1 ring-destructive/15">
-          <TriangleAlert size={12} /> Psiphon-Reverse requires MASQUE (runs over HTTP/2, incompatible with WireGuard/gool).
+          <TriangleAlert size={12} /> Psiphon-Reverse requires MASQUE (runs over HTTP/2, incompatible with WireGuard and classic gool).
         </div>
       )}
       {primaryConflict && (
@@ -141,6 +142,75 @@ export function PsiphonPanel() {
             />
             {regionErr && <p className="text-[11px] text-status-error">{regionErr}</p>}
           </FieldRow>
+
+          <TextSetting
+            field="engine_psiphon_http"
+            label="Psiphon HTTP proxy"
+            tooltip="--psiphon-http: also serve Psiphon as an HTTP CONNECT proxy on this address."
+            placeholder="127.0.0.1:1823"
+            validate={validateEngineTorBind}
+          />
+
+          <details className="rounded-[35px] bg-black/10 px-3 py-2 ring-1 ring-white/[0.04]">
+            <summary className="cursor-pointer text-[11px] font-medium text-muted-foreground">Advanced (config, CDN fronting, paths)</summary>
+            <div className="mt-2 flex flex-col gap-2">
+              <TextSetting
+                field="psiphon_config"
+                label="Psiphon config"
+                tooltip="--psiphon-config: a Psiphon JSON config of your own, laid over the built-in one."
+                placeholder="/path/to/psiphon.json"
+              />
+              <TextSetting
+                field="psiphon_cdn_ips"
+                label="CDN fronting IPs"
+                tooltip="--psiphon-cdn-ips: addresses to try as CDN fronting edges, comma or space separated. Empty uses Psiphon's built-in list."
+                placeholder="104.16.0.1,104.16.0.2"
+              />
+              <TextSetting
+                field="psiphon_cdn_sni"
+                label="CDN fronting SNI"
+                tooltip="--psiphon-cdn-sni: server names to present to those edges."
+                placeholder="cdn.example.com"
+              />
+              <TextSetting
+                field="psiphon_cdn_sets"
+                label="CDN edge sets"
+                tooltip="--psiphon-cdn-sets: which built-in edge lists the fronting scan tries: cloudflare, fastly, cloudfront, psiphon-akamai, psiphon-bunny, vercel, github, curated-fronting, legacy-android-overrides. Empty uses all of them."
+                placeholder="cloudflare,fastly"
+                validate={validateCdnSets}
+              />
+              <TextSetting
+                field="psiphon_dir"
+                label="Psiphon data dir"
+                tooltip="--psiphon-dir: where Psiphon keeps its data (default <config>-psiphon beside the identity file)."
+                placeholder="/path/to/psiphon-dir"
+              />
+              <TextSetting
+                field="psiphon_bin"
+                label="Psiphon binary"
+                tooltip="--psiphon-bin: the psiphon-tunnel-core binary to run, when it is not next to aether, in ./pt, or on PATH."
+                placeholder="/path/to/psiphon-tunnel-core"
+              />
+              <TextSetting
+                field="psiphon_server_entries"
+                label="Server entries file"
+                tooltip="--psiphon-server-entries: a file of server entries Psiphon starts with, so the first connection does not depend on downloading the list."
+                placeholder="/path/to/entries.json"
+              />
+              <TextSetting
+                field="native_lib_dir"
+                label="Android native lib dir"
+                tooltip="--native-lib-dir: Android nativeLibraryDir searched for libpsiphon.so and liblyrebird.so before writable paths."
+                placeholder="/data/app/.../lib"
+              />
+              <NumberSetting
+                field="psiphon_ready_secs"
+                label="Ready timeout (s)"
+                tooltip="AETHER_PSIPHON_READY_SECS: how long to wait for Psiphon to tunnel (default 180)."
+                min={0}
+              />
+            </div>
+          </details>
         </>
       )}
     </div>

@@ -6,7 +6,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FieldRow } from "@/components/ui/panel-section";
 import { useConnectionStore } from "@/state/connectionStore";
 import type { EngineTorMode } from "@/types/connection";
-import { validateEngineTorBind, validateCountry } from "@/lib/validators";
+import { validateEngineTorBind, validateCountry, validateTorCheck } from "@/lib/validators";
+import { NumberSetting, SelectSetting, TextSetting } from "@/components/EngineField";
 
 const MODE_OPTIONS: { value: EngineTorMode; label: string; desc: string }[] = [
   { value: "disabled", label: "Disabled", desc: "No engine Tor" },
@@ -37,7 +38,8 @@ export function EngineTorPanel() {
 
   const enabled = profile.engine_tor_mode !== "disabled";
   const showTorBind = enabled && profile.engine_tor_mode !== "tor-only";
-  const reverseConflict = profile.engine_tor_mode === "tor-reverse" && (profile.protocol === "wireguard" || profile.protocol === "gool");
+  const reverseConflict = profile.engine_tor_mode === "tor-reverse"
+    && (profile.protocol === "wireguard" || (profile.protocol === "gool" && profile.gool_classic));
 
   const [bindErr, setBindErr] = useState<string | null>(null);
   const [countryErr, setCountryErr] = useState<string | null>(null);
@@ -59,7 +61,7 @@ export function EngineTorPanel() {
         </p>
       </div>
 
-      <FieldRow label="Mode (Aether ≥2.0.0)" tooltip="Built-in Tor via arti. Tor-Reverse dials the tunnel through Tor so it runs MASQUE over HTTP/2 and is incompatible with WireGuard/gool.">
+      <FieldRow label="Mode (Aether ≥2.0.0)" tooltip="Built-in Tor via arti. Tor-Reverse dials the tunnel through Tor so it runs MASQUE over HTTP/2 and is incompatible with WireGuard and classic gool; gool over MASQUE and MiM are carried over HTTP/2.">
         <Select value={profile.engine_tor_mode} onValueChange={(v) => setEngineTorMode(v as EngineTorMode)} disabled={locked}>
           <SelectTrigger className="w-full justify-start gap-2 rounded-[35px] bg-black/20 px-3 py-5 text-xs font-medium text-foreground ring-1 ring-white/[0.07] disabled:opacity-50 [&>span]:flex-1 [&>span]:text-left [&>svg]:ml-auto" aria-label="Engine Tor mode">
             <SelectValue />
@@ -90,7 +92,7 @@ export function EngineTorPanel() {
       )}
       {reverseConflict && (
         <div className="flex items-center gap-1.5 rounded-[35px] bg-destructive/10 px-2.5 py-2 text-[11px] text-status-error ring-1 ring-destructive/15">
-          <TriangleAlert size={12} /> Tor-Reverse requires MASQUE (runs over HTTP/2, incompatible with WireGuard/gool).
+          <TriangleAlert size={12} /> Tor-Reverse requires MASQUE (runs over HTTP/2, incompatible with WireGuard and classic gool).
         </div>
       )}
 
@@ -241,8 +243,16 @@ export function EngineTorPanel() {
             <Input type="text" value={profile.engine_tor_pt_dir ?? ""} disabled={locked} onChange={(e) => setEngineTorPtDir(e.target.value.trim() || null)} placeholder="/path/to/pt" className="h-9 rounded-[35px] bg-black/20 font-mono text-[11px] ring-1 ring-white/[0.07]" />
           </FieldRow>
 
+          <TextSetting
+            field="engine_tor_http"
+            label="Tor HTTP proxy"
+            tooltip="--tor-http: also serve Tor as an HTTP CONNECT proxy on this address, for clients that cannot speak SOCKS5."
+            placeholder="127.0.0.1:1822"
+            validate={validateEngineTorBind}
+          />
+
           <details className="rounded-[35px] bg-black/10 px-3 py-2 ring-1 ring-white/[0.04]">
-            <summary className="cursor-pointer text-[11px] font-medium text-muted-foreground">Advanced (direct/stall secs)</summary>
+            <summary className="cursor-pointer text-[11px] font-medium text-muted-foreground">Advanced (direct/stall/bridge secs, check, log)</summary>
             <div className="mt-2 flex flex-col gap-2">
               <FieldRow label="Direct secs" tooltip="AETHER_TOR_DIRECT_SECS — how long to try Tor plainly before bridges (default 75). 0 forces bridges immediately.">
                 <Input type="number" min={0} value={profile.engine_tor_direct_secs ?? ""} disabled={locked} onChange={(e) => setEngineTorDirectSecs(e.target.value.trim() ? Number(e.target.value) : null)} placeholder="auto" className="h-9 rounded-[35px] bg-black/20 font-mono text-[11px] ring-1 ring-white/[0.07]" />
@@ -250,6 +260,31 @@ export function EngineTorPanel() {
               <FieldRow label="Stall secs" tooltip="AETHER_TOR_STALL_SECS — give up on a bridge after this long with no headway (default 75).">
                 <Input type="number" min={0} value={profile.engine_tor_stall_secs ?? ""} disabled={locked} onChange={(e) => setEngineTorStallSecs(e.target.value.trim() ? Number(e.target.value) : null)} placeholder="auto" className="h-9 rounded-[35px] bg-black/20 font-mono text-[11px] ring-1 ring-white/[0.07]" />
               </FieldRow>
+              <NumberSetting
+                field="engine_tor_bridge_secs"
+                label="Bridge secs"
+                tooltip="AETHER_TOR_BRIDGE_SECS: the longest any one bridge may take (default 360)."
+                min={0}
+              />
+              <TextSetting
+                field="engine_tor_check"
+                label="Reachability check"
+                tooltip="AETHER_TOR_CHECK: host:port Tor must reach before it counts as working (default check.torproject.org:443)."
+                placeholder="check.torproject.org:443"
+                validate={validateTorCheck}
+              />
+              <SelectSetting
+                field="engine_tor_log"
+                label="Tor log level"
+                tooltip="AETHER_TOR_LOG: how loud Tor is — info, debug or trace."
+                allowEmpty
+                emptyLabel="Default (info)"
+                options={[
+                  { value: "info", label: "Info" },
+                  { value: "debug", label: "Debug" },
+                  { value: "trace", label: "Trace" },
+                ]}
+              />
             </div>
           </details>
         </>

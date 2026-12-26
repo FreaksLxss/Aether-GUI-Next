@@ -34,10 +34,21 @@ class FetchTests(unittest.TestCase):
     def test_complete_pt_layout(self):
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp)
-            fetch.extract_payload(archive([("aether.exe", pe()), ("pt/lyrebird.exe", pe()), ("pt/psiphon-tunnel-core.exe", pe()), ("run-aether.bat", b"ignored")]), "windows-x86_64", dest)
+            fetch.extract_payload(archive([("aether.exe", pe()), ("pt/lyrebird.exe", pe()), ("pt/psiphon-tunnel-core.exe", pe()), ("run-aether.bat", b"ignored"), ("LICENSES/aether-LICENSE.txt", b"agpl"), ("LICENSES/THIRD-PARTY-NOTICES.txt", b"notices")]), "windows-x86_64", dest)
             self.assertEqual((dest / "pt/lyrebird.exe").read_bytes(), pe())
             self.assertEqual((dest / "pt/psiphon-tunnel-core.exe").read_bytes(), pe())
+            self.assertEqual((dest / "LICENSES/aether-LICENSE.txt").read_bytes(), b"agpl")
+            self.assertEqual((dest / "LICENSES/THIRD-PARTY-NOTICES.txt").read_bytes(), b"notices")
             self.assertFalse((dest / "run-aether.bat").exists())
+
+    def test_licenses_layout_is_optional_and_safe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dest = Path(tmp)
+            fetch.extract_payload(archive([("aether.exe", pe()), ("pt/lyrebird.exe", pe()), ("pt/psiphon-tunnel-core.exe", pe())]), "windows-x86_64", dest)
+            self.assertFalse((dest / "LICENSES").exists())
+        for name in ["LICENSES/../aether.exe", "LICENSES/a/b.txt", "LICENSES/", "LICENSES/.hidden", "LICENSES\\a.txt"]:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp, self.assertRaises(ValueError):
+                fetch.extract_payload(archive([(name, b"bad")]), "windows-x86_64", Path(tmp))
 
     def test_checksum_mismatch(self):
         with self.assertRaisesRegex(ValueError, "SHA256 mismatch"):

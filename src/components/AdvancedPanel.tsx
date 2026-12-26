@@ -1,6 +1,9 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Cloud,
   ExternalLink,
+  Fingerprint,
+  KeyRound,
   Layers,
   Network,
   Route,
@@ -9,6 +12,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Terminal,
+  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +28,6 @@ import { NoizeProfileToggle } from "@/components/NoizeProfileToggle";
 import { BindAddressField } from "@/components/BindAddressField";
 import { HttpProxyAddressField } from "@/components/HttpProxyAddressField";
 import { UpstreamProxyField } from "@/components/UpstreamProxyField";
-import { WiwPeersField } from "@/components/WiwPeersField";
 import { RouteSniffMsField } from "@/components/RouteSniffMsField";
 import { TunnelDnsField } from "@/components/TunnelDnsField";
 import { RouteRulesField } from "@/components/RouteRulesField";
@@ -40,6 +43,12 @@ import { MimPeersField } from "@/components/MimPeersField";
 import { MarkField } from "@/components/MarkField";
 import { EngineTorPanel } from "@/components/EngineTorPanel";
 import { PsiphonPanel } from "@/components/PsiphonPanel";
+import { GoolPanel } from "@/components/GoolPanel";
+import { MasqueAdvancedPanel } from "@/components/MasqueAdvancedPanel";
+import { TlsFingerprintPanel } from "@/components/TlsFingerprintPanel";
+import { WarpApiPanel } from "@/components/WarpApiPanel";
+import { WireGuardPanel } from "@/components/WireGuardPanel";
+import { TextSetting } from "@/components/EngineField";
 import {
   validateUpstream,
   validateDnsServers,
@@ -120,7 +129,7 @@ export function AdvancedPanelContent({
             <FieldRow
               label="Protocol"
               htmlFor="aether-field-protocol"
-              tooltip="MASQUE disguises traffic as normal HTTPS — best against strict censorship. WireGuard is lighter and faster. gool nests two WireGuard tunnels for extra security at a speed cost."
+              tooltip="MASQUE disguises traffic as normal HTTPS — best against strict censorship. WireGuard is lighter and faster. gool carries WireGuard inside MASQUE with a foreign exit via NAT64 (or classic WARP-in-WARP)."
             >
               <ProtocolSelect id="aether-field-protocol" />
             </FieldRow>
@@ -155,15 +164,7 @@ export function AdvancedPanelContent({
             >
               <NoizeProfileToggle />
             </FieldRow>
-            {protocol === "gool" && (
-              <FieldRow
-                label="WIW Endpoints (Aether ≥1.9.0)"
-                htmlFor="aether-field-wiw-peers"
-                tooltip="Manual WARP-in-WARP hop endpoints (--wiw-peers), comma-separated host:port. If you already know addresses that work on your network, name them here; give one and the scan finds the other. The port is required. Leave empty to scan both hops (default)."
-              >
-                <WiwPeersField id="aether-field-wiw-peers" />
-              </FieldRow>
-            )}
+            {protocol === "gool" && <GoolPanel />}
             {(protocol === "masque" || protocol === "auto") && (
               <SwitchRow
                 label="MASQUE-in-MASQUE (Aether ≥2.0.0)"
@@ -230,6 +231,12 @@ export function AdvancedPanelContent({
             >
               <RouteRulesField id="aether-field-route-direct" kind="direct" />
             </FieldRow>
+            <TextSetting
+              field="routes_file"
+              label="Routes file (Aether ≥2.3.0)"
+              tooltip="--routes: load both block and direct lists from a file with [block] and [direct] sections. The engine reads the path itself."
+              placeholder="/path/to/routes.conf"
+            />
             <SwitchRow
               label="Domain sniffing"
               tooltip="Behind a TUN front end, domain-based block/direct rules never used to match — the name was resolved before reaching Aether. The core now reads it from the TLS SNI or HTTP Host header (Aether ≥1.7.0). Turn off only if this causes trouble."
@@ -398,6 +405,24 @@ export function AdvancedPanelContent({
               </div>
             </details>
           </Section>
+
+          <Section title="MASQUE & HTTP/3 (Aether ≥2.3.0)" icon={Cloud}>
+            <MasqueAdvancedPanel />
+          </Section>
+
+          <Section title="TLS Fingerprint (Aether ≥2.3.0)" icon={Fingerprint}>
+            <TlsFingerprintPanel />
+          </Section>
+
+          <Section title="WARP API & Identity (Aether ≥2.3.0)" icon={KeyRound}>
+            <WarpApiPanel />
+          </Section>
+
+          {(protocol === "wireguard" || protocol === "gool") && (
+            <Section title="WireGuard (Aether ≥2.3.0)" icon={Zap}>
+              <WireGuardPanel />
+            </Section>
+          )}
 
           <Section title="Engine Tor (arti) — Built-in" icon={Shield}>
             <EngineTorPanel />

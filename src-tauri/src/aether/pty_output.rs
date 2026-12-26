@@ -42,12 +42,33 @@ fn classify_startup_failure(line: &str) -> Option<StartupFailure> {
         "requires a value",
         "missing value",
         "invalid configuration",
+        "is not an address and port",
+        "cannot be used",
+        "is not a nat64 setting",
+        "takes auto, stun",
+        "is no domain name",
+        "is no ip address or domain name",
+        "is neither a two-letter region",
+        "does not work with",
+        "is not an upstream proxy kind",
+        "takes masque, wg",
+        "both want to carry",
+        "is not valid base64",
+        "is no tls",
+        "is no group",
+        "is no signature algorithm",
+        "is no tls 1.3 cipher",
+        "is no number of bytes",
+        "lists an empty name",
+        "lists auto among names",
     ]
     .iter()
     .any(|s| lower.contains(s))
     {
         Some(StartupFailure::InvalidConfiguration)
-    } else if (lower.contains("lyrebird") || lower.contains("transport executable"))
+    } else if (lower.contains("lyrebird")
+        || lower.contains("transport executable")
+        || lower.contains("psiphon-tunnel-core"))
         && [
             "not found",
             "no such file",
@@ -264,6 +285,30 @@ mod tests {
         assert_eq!(
             classify_startup_failure("Error: address already in use: 127.0.0.1:1819"),
             Some(StartupFailure::BindInUse)
+        );
+        assert_eq!(
+            classify_startup_failure(
+                "Error: --bind 127.0.0.1: is not an address and port aether can listen on, such as 127.0.0.1:1819"
+            ),
+            Some(StartupFailure::InvalidConfiguration)
+        );
+        assert_eq!(
+            classify_startup_failure(
+                "Error: --handshake-via: bogus is neither a two-letter region such as DE nor a socks5:// or http:// proxy"
+            ),
+            Some(StartupFailure::InvalidConfiguration)
+        );
+        assert_eq!(
+            classify_startup_failure(
+                "Error: --opener takes auto, stun, quic-v2 or off, not 'bogus'"
+            ),
+            Some(StartupFailure::InvalidConfiguration)
+        );
+        assert_eq!(
+            classify_startup_failure(
+                "Error: --masque-sni: 162.159.192.1 is no domain name"
+            ),
+            Some(StartupFailure::InvalidConfiguration)
         );
         assert_eq!(
             classify_startup_failure(

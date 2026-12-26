@@ -12,7 +12,7 @@ const OPTIONS: { value: Protocol; label: string; desc: string }[] = [
   { value: "auto", label: "Auto", desc: "Recommended — Aether picks the best protocol" },
   { value: "masque", label: "MASQUE", desc: "Disguises traffic as HTTPS" },
   { value: "wireguard", label: "WireGuard", desc: "Lighter and faster" },
-  { value: "gool", label: "WARP-in-WARP", desc: "Double tunnel, maximum security" },
+  { value: "gool", label: "gool", desc: "WireGuard inside MASQUE — foreign exit via NAT64 (or classic WARP-in-WARP)" },
 ];
 
 export function ProtocolSelect({ id }: { id?: string }) {

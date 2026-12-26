@@ -146,6 +146,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::connect,
             commands::disconnect,
+            commands::register_identities,
             commands::send_input,
             commands::get_status,
             commands::get_default_profile,

@@ -243,6 +243,224 @@ export function validateCountry(v: string | null): string | null {
   return res.error.issues[0]?.message ?? "Invalid country";
 }
 
+export function isDomainName(value: string): boolean {
+  const name = value.endsWith(".") ? value.slice(0, -1) : value;
+  if (!name || name.length > 253) return false;
+  if (canonicalIp(name) !== null || canonicalIp(`[${name}]`) !== null) return false;
+  if (/^\d+(\.\d+){3}$/.test(name)) return false;
+  return name.split(".").every((label) =>
+    label.length > 0 && label.length <= 63 && /^[A-Za-z0-9_-]+$/.test(label));
+}
+
+function hostPortOk(value: string, requirePort: boolean): boolean {
+  const v = value.trim();
+  if (!v) return !requirePort;
+  if (v.startsWith("[")) {
+    const close = v.indexOf("]");
+    if (close === -1) return false;
+    if (canonicalIp(v.slice(0, close + 1)) === null) return false;
+    const rest = v.slice(close + 1);
+    if (!rest) return !requirePort;
+    return /^:\d+$/.test(rest) && isValidPort(rest.slice(1));
+  }
+  const colon = v.lastIndexOf(":");
+  if (colon !== -1) {
+    const host = v.slice(0, colon);
+    const port = v.slice(colon + 1);
+    if (host.includes(":")) return false;
+    if (!(isDomainName(host) || isValidIPv4(host))) return false;
+    return isValidPort(port);
+  }
+  return !requirePort && (isDomainName(v) || isValidIPv4(v));
+}
+
+function proxyUrlOk(value: string): boolean {
+  const v = value.trim();
+  if (!v || /\s/.test(v)) return false;
+  let rest = v;
+  const scheme = v.match(/^(socks5h?:\/\/|https?:\/\/)/i);
+  if (scheme) {
+    if (/^https:\/\//i.test(scheme[0])) return false;
+    rest = v.slice(scheme[0].length);
+  } else if (v.includes("://")) {
+    return false;
+  }
+  const at = rest.lastIndexOf("@");
+  if (at !== -1) rest = rest.slice(at + 1);
+  return hostPortOk(rest, true);
+}
+
+export function validateMasqueSni(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t || t.toLowerCase() === "auto") return null;
+  const entries = t.split(",").map((s) => s.trim());
+  if (entries.some((e) => !e || e.toLowerCase() === "auto" || !isDomainName(e))) {
+    return "Use auto, one domain name, or a comma list of domain names";
+  }
+  return null;
+}
+
+export function validateNat64(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t || t.toLowerCase() === "auto" || t.toLowerCase() === "off") return null;
+  const ok = t.split(",").every((raw) => {
+    const item = raw.trim();
+    if (/^[A-Za-z]{2}$/.test(item)) return ["NL", "GB", "FI", "US"].includes(item.toUpperCase());
+    const slash = item.indexOf("/");
+    if (slash === -1) return false;
+    const addr = item.slice(0, slash).replace(/^\[|\]$/g, "");
+    return item.slice(slash + 1).trim() === "96" && canonicalIp(`[${addr}]`) !== null;
+  });
+  return ok ? null : "Use auto, off, NL/GB/FI/US countries, or IPv6 /96 prefixes";
+}
+
+export function validateEch(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t || t.toLowerCase() === "auto") return null;
+  return /^[A-Za-z0-9+/]+={0,2}$/.test(t) && t.length % 4 === 0
+    ? null : "Use auto or a base64 ECHConfigList";
+}
+
+export function validateEchDns(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  const at = t.indexOf("@");
+  const base = at === -1 ? t : t.slice(0, at);
+  const params = at === -1 ? null : t.slice(at + 1);
+  const rest = base.replace(/^(udp|tcp|https):\/\//, "");
+  if (rest === base || !rest || /\s/.test(rest)) {
+    return "Use udp://ip[:port], tcp://ip[:port], or https://url with optional @address= and @sni=";
+  }
+  if (params !== null) {
+    for (const part of params.split("@")) {
+      if (part.startsWith("address=")) {
+        if (!part.slice(8)) return "address= needs a value";
+      } else if (part.startsWith("sni=")) {
+        if (!isDomainName(part.slice(4))) return "sni= needs a domain name";
+      } else {
+        return "Use @address= and @sni= after the URL";
+      }
+    }
+  }
+  return null;
+}
+
+export function validateDomainName(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  return isDomainName(t) ? null : "Use a domain name";
+}
+
+export function validateHandshakeVia(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  if (/^[A-Za-z]{2}$/.test(t)) return null;
+  return proxyUrlOk(t)
+    ? null : "Use a two-letter region such as DE, or a socks5:// or http:// proxy URL";
+}
+
+export function validateFragmentRange(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  const num = (s: string) => /^\d+$/.test(s.trim()) ? Number(s.trim()) : null;
+  const dash = t.indexOf("-");
+  if (dash === -1) {
+    const n = num(t);
+    return n !== null && n > 0 ? null : "Use a number or a range such as 8-16";
+  }
+  const lo = num(t.slice(0, dash));
+  const hi = num(t.slice(dash + 1));
+  return lo !== null && hi !== null && lo > 0 && hi >= lo
+    ? null : "Use a number or a range such as 8-16";
+}
+
+export function validateColonList(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  return t.split(":").every((part) => part.length > 0 && !/\s/.test(part))
+    ? null : "Use colon-separated names with no spaces";
+}
+
+export function validateSigalgs(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  return t.split(":").every((part) => /^[A-Za-z0-9_]+$/.test(part))
+    ? null : "Use colon-separated BoringSSL signature algorithm names";
+}
+
+export function validateCertCompression(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  const seen: string[] = [];
+  for (const part of t.split(":")) {
+    if (!["zlib", "brotli", "zstd"].includes(part) || seen.includes(part)) {
+      return "Use zlib, brotli and zstd, each once, separated by :";
+    }
+    seen.push(part);
+  }
+  return null;
+}
+
+export function validateTrustAnchors(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  return t.split(":").every((id) => id.length > 0 && id.split(".").every((p) => /^\d+$/.test(p)))
+    ? null : "Use colon-separated dotted-decimal IDs such as 11129.9.1";
+}
+
+export function validateApiAddress(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  return hostPortOk(t, false)
+    ? null : "Use an IP address or domain name, with or without a port";
+}
+
+export function validateServerPadding(v: number | null): string | null {
+  if (v === null) return null;
+  return Number.isInteger(v) && v >= 0 && v <= 65535
+    ? null : "Must be an integer from 0 to 65535";
+}
+
+export function validateMtu(v: number | null): string | null {
+  if (v === null) return null;
+  return Number.isInteger(v) && v >= 576 && v <= 1500
+    ? null : "Must be an integer from 576 to 1500";
+}
+
+export function validatePort(v: number | null): string | null {
+  if (v === null) return null;
+  return Number.isInteger(v) && v >= 1 && v <= 65535
+    ? null : "Must be an integer from 1 to 65535";
+}
+
+export function validateCdnSets(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  const allowed = ["cloudflare", "fastly", "cloudfront", "psiphon-akamai", "psiphon-bunny",
+    "vercel", "github", "curated-fronting", "legacy-android-overrides"];
+  const parts = t.split(/[\s,;]+/).filter(Boolean);
+  return parts.every((p) => allowed.includes(p.toLowerCase()))
+    ? null : "Use cloudflare, fastly, cloudfront, psiphon-akamai, psiphon-bunny, vercel, github, curated-fronting or legacy-android-overrides";
+}
+
+export function validateTorCheck(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  return hostPortOk(t, true) ? null : "Use host:port";
+}
+
+export function validateTorLog(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  return ["info", "debug", "trace"].includes(t) ? null : "Use info, debug or trace";
+}
+
+export function validateSocketField(v: string | null): string | null {
+  const t = v?.trim();
+  if (!t) return null;
+  return numericSocket(t) !== null ? null : socketMessage;
+}
+
 
 const profileShape = z
   .object({
@@ -252,8 +470,8 @@ const profileShape = z
     ip_version: z.enum(["v4", "v6", "both"]),
     quick_reconnect: z.boolean(),
     masque_http2: z.boolean(),
-    masque_noize: z.enum(["firewall", "gfw", "light", "off"]),
-    wg_noize: z.enum(["balanced", "aggressive", "light", "off"]),
+    masque_noize: z.enum(["firewall", "gfw", "balanced", "aggressive", "light", "off"]),
+    wg_noize: z.enum(["balanced", "aggressive", "firewall", "gfw", "light", "off"]),
     bind_address: z.string(),
     http_proxy_address: z.string().nullable(),
     upstream_proxy: z.string().nullable(),
@@ -308,6 +526,72 @@ const profileShape = z
     half_close_secs: z.number().nullable(),
     tcp_keepalive_secs: z.number().nullable(),
     tcp_connect_secs: z.number().nullable(),
+    gool_classic: z.boolean(),
+    gool_peer: z.string().nullable(),
+    nat64: z.string().nullable(),
+    peer: z.string().nullable(),
+    wg_peer: z.string().nullable(),
+    handshake_via: z.string().nullable(),
+    opener: z.enum(["auto", "stun", "quic-v2", "off"]).nullable(),
+    h2_peer: z.string().nullable(),
+    masque_sni: z.string().nullable(),
+    ech: z.string().nullable(),
+    ech_dns: z.string().nullable(),
+    ech_domain: z.string().nullable(),
+    fragment: z.boolean(),
+    fragment_size: z.string().nullable(),
+    fragment_delay: z.string().nullable(),
+    no_data_check: z.boolean(),
+    validate_secs: z.number().nullable(),
+    startup_secs: z.number().nullable(),
+    reconnect_secs: z.number().nullable(),
+    tls_verify: z.boolean(),
+    insecure: z.boolean(),
+    tls_ciphers: z.string().nullable(),
+    tls13_ciphers: z.string().nullable(),
+    tls_groups: z.string().nullable(),
+    tls_key_shares: z.string().nullable(),
+    disable_grease: z.boolean(),
+    enable_grease_sigalgs: z.boolean(),
+    tls_sigalgs: z.string().nullable(),
+    tls_cert_compression: z.string().nullable(),
+    tls_alps: z.enum(["new", "old"]).nullable(),
+    tls_trust_anchors: z.string().nullable(),
+    tls_server_padding: z.number().nullable(),
+    enable_ech_grease: z.boolean(),
+    disable_ocsp_stapling: z.boolean(),
+    disable_sct: z.boolean(),
+    disable_session_ticket: z.boolean(),
+    disable_extension_permutation: z.boolean(),
+    api_address: z.string().nullable(),
+    api_sni: z.string().nullable(),
+    api_host: z.string().nullable(),
+    config_path: z.string().nullable(),
+    wg_config_path: z.string().nullable(),
+    masque_config_path: z.string().nullable(),
+    routes_file: z.string().nullable(),
+    wg_keepalive: z.number().nullable(),
+    wg_no_profile_retry: z.boolean(),
+    wg_endpoint_cooldown_secs: z.number().nullable(),
+    wg_stale_secs: z.number().nullable(),
+    h2_keepalive_secs: z.number().nullable(),
+    h2_keepalive_timeout_secs: z.number().nullable(),
+    ironclad_port: z.number().nullable(),
+    masque_mtu: z.number().nullable(),
+    engine_tor_http: z.string().nullable(),
+    engine_tor_bridge_secs: z.number().nullable(),
+    engine_tor_check: z.string().nullable(),
+    engine_tor_log: z.string().nullable(),
+    engine_psiphon_http: z.string().nullable(),
+    psiphon_config: z.string().nullable(),
+    psiphon_cdn_ips: z.string().nullable(),
+    psiphon_cdn_sni: z.string().nullable(),
+    psiphon_cdn_sets: z.string().nullable(),
+    psiphon_dir: z.string().nullable(),
+    psiphon_bin: z.string().nullable(),
+    psiphon_server_entries: z.string().nullable(),
+    native_lib_dir: z.string().nullable(),
+    psiphon_ready_secs: z.number().nullable(),
   })
   .passthrough();
 
@@ -333,9 +617,11 @@ export function validateActiveProfile(p: ConnectionProfile): string | null {
   if (p.http_proxy_address?.trim()) listeners.push(["http_proxy_address", p.http_proxy_address]);
   if (p.engine_tor_mode === "tor" || p.engine_tor_mode === "tor-reverse") {
     listeners.push(["engine_tor_bind", p.engine_tor_bind?.trim() || "127.0.0.1:1820"]);
+    if (p.engine_tor_http?.trim()) listeners.push(["engine_tor_http", p.engine_tor_http]);
   }
   if (p.engine_psiphon_mode === "psiphon" || p.engine_psiphon_mode === "psiphon-reverse") {
     listeners.push(["engine_psiphon_bind", p.engine_psiphon_bind?.trim() || "127.0.0.1:1821"]);
+    if (p.engine_psiphon_http?.trim()) listeners.push(["engine_psiphon_http", p.engine_psiphon_http]);
   }
   const parsed: { name: string; ip: string; port: number }[] = [];
   for (const [name, value] of listeners) {
@@ -353,11 +639,12 @@ export function validateActiveProfile(p: ConnectionProfile): string | null {
   }
   const warp = p.engine_tor_mode !== "tor-only" && p.engine_psiphon_mode !== "psiphon-only";
   const masque = p.protocol === "auto" || p.protocol === "masque";
-  if (p.engine_tor_mode === "tor-reverse" && !masque) {
-    return "tor-reverse requires MASQUE (forces HTTP/2, incompatible with WireGuard/gool)";
+  const needsUdp = p.protocol === "wireguard" || (p.protocol === "gool" && p.gool_classic);
+  if (p.engine_tor_mode === "tor-reverse" && needsUdp) {
+    return "tor-reverse requires MASQUE (forces HTTP/2, incompatible with WireGuard/gool-classic)";
   }
-  if (p.engine_psiphon_mode === "psiphon-reverse" && !masque) {
-    return "psiphon-reverse requires MASQUE (forces HTTP/2, incompatible with WireGuard/gool)";
+  if (p.engine_psiphon_mode === "psiphon-reverse" && needsUdp) {
+    return "psiphon-reverse requires MASQUE (forces HTTP/2, incompatible with WireGuard/gool-classic)";
   }
   if (p.engine_psiphon_mode === "psiphon-only" && p.engine_tor_mode !== "disabled") {
     return "psiphon-only cannot be combined with engine Tor — both claim the primary listener";
@@ -368,9 +655,54 @@ export function validateActiveProfile(p: ConnectionProfile): string | null {
   if (p.engine_tor_mode === "tor-reverse" && p.engine_psiphon_mode === "psiphon-reverse") {
     return "tor-reverse and psiphon-reverse cannot both run — each needs MASQUE as its sole outer tunnel";
   }
+  const via = p.handshake_via?.trim() ?? "";
+  if (via) {
+    if (validateHandshakeVia(via)) {
+      return "handshake_via: use a two-letter region such as DE, or a socks5:// or http:// proxy URL";
+    }
+    if (p.masque_http2) {
+      return "handshake_via hands an HTTP/3 connection over to this line, so it does not work with HTTP/2";
+    }
+    if (p.ip_version === "v6") {
+      return "handshake_via needs IPv4 gateways, so it does not work with IPv6-only";
+    }
+    if (!/^[A-Za-z]{2}$/.test(via) && p.upstream_proxy?.trim()) {
+      return "handshake_via with a proxy does not combine with an upstream proxy";
+    }
+    if (needsUdp) {
+      return "handshake_via works with MASQUE, gool over MASQUE or MiM, not WireGuard or classic gool";
+    }
+    if (p.engine_tor_mode === "tor-reverse" || p.engine_psiphon_mode === "psiphon-reverse") {
+      return "handshake_via does not work with tor-reverse or psiphon-reverse";
+    }
+  }
   const fieldChecks: [string, string | null][] = [
-    ["wiw_peers", warp && p.protocol === "gool" ? validateWiwPeers(p.wiw_peers) : null],
+    ["wiw_peers", warp && p.protocol === "gool" && p.gool_classic ? validateWiwPeers(p.wiw_peers) : null],
+    ["gool_peer", warp && p.protocol === "gool" && !p.gool_classic ? validateSocketField(p.gool_peer) : null],
+    ["nat64", warp && p.protocol === "gool" && !p.gool_classic ? validateNat64(p.nat64) : null],
     ["mim_peers", warp && masque && p.mim ? validateMimPeers(p.mim_peers) : null],
+    ["peer", validateSocketField(p.peer)],
+    ["wg_peer", validateSocketField(p.wg_peer)],
+    ["h2_peer", validateSocketField(p.h2_peer)],
+    ["masque_sni", validateMasqueSni(p.masque_sni)],
+    ["ech", validateEch(p.ech)],
+    ["ech_dns", validateEchDns(p.ech_dns)],
+    ["ech_domain", validateDomainName(p.ech_domain)],
+    ["fragment_size", validateFragmentRange(p.fragment_size)],
+    ["fragment_delay", validateFragmentRange(p.fragment_delay)],
+    ["api_address", validateApiAddress(p.api_address)],
+    ["api_sni", validateDomainName(p.api_sni)],
+    ["api_host", validateDomainName(p.api_host)],
+    ["tls_ciphers", validateColonList(p.tls_ciphers)],
+    ["tls13_ciphers", validateColonList(p.tls13_ciphers)],
+    ["tls_groups", validateColonList(p.tls_groups)],
+    ["tls_key_shares", validateColonList(p.tls_key_shares)],
+    ["tls_sigalgs", validateSigalgs(p.tls_sigalgs)],
+    ["tls_cert_compression", validateCertCompression(p.tls_cert_compression)],
+    ["tls_trust_anchors", validateTrustAnchors(p.tls_trust_anchors)],
+    ["tls_server_padding", validateServerPadding(p.tls_server_padding)],
+    ["masque_mtu", validateMtu(p.masque_mtu)],
+    ["ironclad_port", validatePort(p.ironclad_port)],
     ["fw_mark", supportsFirewallMark() ? validateFwMark(p.fw_mark) : null],
     ["route_sniff_ms", p.route_sniff ? validateRouteSniffMs(p.route_sniff_ms) : null],
   ];
@@ -388,6 +720,8 @@ export function validateActiveProfile(p: ConnectionProfile): string | null {
       return "Tor bridge policies conflict: choose automatic fallback, force automatic, manual lines, or disabled";
     }
     fieldChecks.push(["engine_tor_country", validateCountry(p.engine_tor_country)]);
+    fieldChecks.push(["engine_tor_check", validateTorCheck(p.engine_tor_check)]);
+    fieldChecks.push(["engine_tor_log", validateTorLog(p.engine_tor_log)]);
     const relays = p.engine_tor_relays?.trim().toLowerCase();
     if (relays && relays !== "auto" && relays !== "only" && relays !== "off" && !/^\d+$/.test(relays)) {
       return "engine_tor_relays: use auto, only, off, or a number";
@@ -395,11 +729,12 @@ export function validateActiveProfile(p: ConnectionProfile): string | null {
   }
   if (p.engine_psiphon_mode !== "disabled") {
     fieldChecks.push(["psiphon_region", validateCountry(p.psiphon_region)]);
+    fieldChecks.push(["psiphon_cdn_sets", validateCdnSets(p.psiphon_cdn_sets)]);
   }
   if (p.exit_loc?.trim() && !exitLocOk(p.exit_loc)) {
     return 'exit_loc: comma-separated two-letter country codes, optional leading ! (e.g. "DE,SE,!IR")';
   }
-  for (const key of ["route_sniff_ms", "engine_tor_direct_secs", "engine_tor_stall_secs", "exit_loc_secs", "stats_secs", "max_clients", "half_close_secs", "tcp_keepalive_secs", "tcp_connect_secs"] as const) {
+  for (const key of ["route_sniff_ms", "engine_tor_direct_secs", "engine_tor_stall_secs", "engine_tor_bridge_secs", "exit_loc_secs", "stats_secs", "max_clients", "half_close_secs", "tcp_keepalive_secs", "tcp_connect_secs", "validate_secs", "startup_secs", "reconnect_secs", "wg_keepalive", "wg_endpoint_cooldown_secs", "wg_stale_secs", "h2_keepalive_secs", "h2_keepalive_timeout_secs", "psiphon_ready_secs"] as const) {
     fieldChecks.push([key, validateUint32(p[key])]);
   }
   const failed = fieldChecks.find(([, error]) => error);

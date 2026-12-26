@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Fetch the pinned engine payload set (aether + pt/lyrebird + pt/psiphon-tunnel-core)
-into binaries/engine (Python 3, no packages).
+"""Fetch the pinned engine payload set (aether + pt/lyrebird + pt/psiphon-tunnel-core
+plus the release LICENSES folder) into binaries/engine (Python 3, no packages).
 
 Only public release bytes and engine payloads are read. Existing root binaries,
 Tor, Wintun and identity/state files are never modified. A replaced engine
@@ -76,14 +76,25 @@ def extract_payload(data, target, dest):
     seen = set()
     total = 0
 
+    def license_member(name):
+        if not name.startswith("LICENSES/"):
+            return None
+        base = name[len("LICENSES/"):]
+        if not base or "/" in base or "\\" in base or base in (".", "..") or base.startswith("."):
+            return None
+        return base
+
     def accept(name, directory, regular, size, reader):
         nonlocal total
         if directory:
             name = name.removesuffix("/")
-        allowed = {engine, pt, psiphon, "pt"}
+        license_file = license_member(name)
+        allowed = {engine, pt, psiphon, "pt", "LICENSES"}
         if windows:
             allowed.add("run-aether.bat")
-        if name not in allowed or name in seen or directory != (name == "pt") or not regular:
+        if license_file is not None:
+            allowed.add(name)
+        if name not in allowed or name in seen or directory != (name in ("pt", "LICENSES")) or not regular:
             raise ValueError(f"Unsafe, duplicate or unexpected archive member: {name!r}")
         seen.add(name)
         total += size
@@ -94,14 +105,19 @@ def extract_payload(data, target, dest):
         payload = reader()
         if len(payload) != size:
             raise ValueError("Truncated archive member")
-        if name not in required:
-            return
-        check_architecture(payload, target)
-        path = dest / name
-        path.parent.mkdir(exist_ok=True)
-        with path.open("xb") as out:
-            out.write(payload)
-        path.chmod(0o755)
+        if name in required:
+            check_architecture(payload, target)
+            path = dest / name
+            path.parent.mkdir(exist_ok=True)
+            with path.open("xb") as out:
+                out.write(payload)
+            path.chmod(0o755)
+        elif license_file is not None:
+            path = dest / "LICENSES" / license_file
+            path.parent.mkdir(exist_ok=True)
+            with path.open("xb") as out:
+                out.write(payload)
+            path.chmod(0o644)
 
     if windows:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:

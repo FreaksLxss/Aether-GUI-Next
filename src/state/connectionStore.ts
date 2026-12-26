@@ -27,6 +27,7 @@ import type {
   EnginePsiphonMode,
   EnginePsiphonStatus,
   PsiphonShape,
+  RegisterKind,
 } from "@/types/connection";
 
 import { defaultConnectionProfile } from "@/lib/profile-defaults";
@@ -145,6 +146,9 @@ interface ConnectionState {
   setHalfCloseSecs: (half_close_secs: number | null) => void;
   setTcpKeepaliveSecs: (tcp_keepalive_secs: number | null) => void;
   setTcpConnectSecs: (tcp_connect_secs: number | null) => void;
+  setField: <K extends keyof ConnectionProfile>(key: K, value: ConnectionProfile[K]) => void;
+  registering: boolean;
+  registerIdentities: (kind: RegisterKind) => Promise<string>;
   retryAfterSidecarError: () => void;
   loadHistory: () => Promise<void>;
   clearHistory: () => Promise<void>;
@@ -338,6 +342,22 @@ export const useConnectionStore = create<ConnectionState>((set, get) => {
   setHalfCloseSecs: (half_close_secs) => { set((s) => ({ profile: { ...s.profile, half_close_secs } })); schedulePersist(); },
   setTcpKeepaliveSecs: (tcp_keepalive_secs) => { set((s) => ({ profile: { ...s.profile, tcp_keepalive_secs } })); schedulePersist(); },
   setTcpConnectSecs: (tcp_connect_secs) => { set((s) => ({ profile: { ...s.profile, tcp_connect_secs } })); schedulePersist(); },
+  setField: (key, value) => {
+    set((s) => ({ profile: { ...s.profile, [key]: value } }));
+    schedulePersist();
+  },
+  registering: false,
+  registerIdentities: async (kind) => {
+    set({ registering: true });
+    try {
+      const profile = connectionProfileSchema.parse(get().profile);
+      const error = validateActiveProfile(profile);
+      if (error) throw new Error(error);
+      return await invoke<string>("register_identities", { kind, profileOverride: profile });
+    } finally {
+      set({ registering: false });
+    }
+  },
 
   retryAfterSidecarError: () => set({ sidecarError: null }),
 

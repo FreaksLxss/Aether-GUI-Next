@@ -19,11 +19,14 @@ use crate::history::{self, ConnectionEntry};
 use crate::state::ConnectionState;
 use profiles::ConnectionProfile;
 use pty::PtySession;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
+
+pub static REGISTERING: Mutex<bool> = Mutex::new(false);
 
 pub struct AetherManager {
     session: Option<PtySession>,
@@ -81,6 +84,164 @@ fn app_data_dir(app: &AppHandle) -> PathBuf {
     app.path()
         .app_data_dir()
         .unwrap_or_else(|_| std::env::temp_dir())
+}
+
+fn stream_registration_lines<R: Read>(mut reader: R, app: AppHandle) {
+    let mut buf = [0u8; 4096];
+    let mut pending = String::new();
+    loop {
+        let n = match reader.read(&mut buf) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => n,
+        };
+        pending.push_str(&String::from_utf8_lossy(&buf[..n]));
+        for raw in pty_output::drain_lines(&mut pending) {
+            let line = pty_output::strip_ansi(&raw);
+            if !line.is_empty() {
+                let _ = app.emit(
+                    LOG_EVENT,
+                    LogEvent {
+                        line,
+                        timestamp: now_millis(),
+                    },
+                );
+            }
+        }
+    }
+    for raw in pty_output::finish_lines(&mut pending) {
+        let line = pty_output::strip_ansi(&raw);
+        if !line.is_empty() {
+            let _ = app.emit(
+                LOG_EVENT,
+                LogEvent {
+                    line,
+                    timestamp: now_millis(),
+                },
+            );
+        }
+    }
+}
+
+pub fn register_identities(
+    app: AppHandle,
+    manager: Arc<Mutex<AetherManager>>,
+    kind: String,
+    profile_override: Option<ConnectionProfile>,
+) -> Result<String, AetherError> {
+    let kind = kind.trim().to_ascii_lowercase();
+    if !matches!(
+        kind.as_str(),
+        "masque" | "wg" | "gool" | "gool-classic" | "mim" | "all"
+    ) {
+        return Err(AetherError::Internal(format!(
+            "unknown registration kind: {kind}"
+        )));
+    }
+    {
+        let mut registering = REGISTERING.lock().unwrap();
+        if *registering {
+            return Err(AetherError::Internal(
+                "Identity registration is already running".into(),
+            ));
+        }
+        let installing = engine::INSTALLING.lock().unwrap();
+        if *installing {
+            return Err(AetherError::Internal("Engine repair is in progress".into()));
+        }
+        let mgr = manager.lock().unwrap();
+        if !matches!(
+            mgr.state,
+            ConnectionState::Idle | ConnectionState::Error { .. }
+        ) {
+            return Err(AetherError::AlreadyRunning);
+        }
+        *registering = true;
+    }
+    struct RegistrationGuard;
+    impl Drop for RegistrationGuard {
+        fn drop(&mut self) {
+            *REGISTERING.lock().unwrap() = false;
+        }
+    }
+    let _guard = RegistrationGuard;
+    let profile = profile_override.unwrap_or_else(|| profiles::load(&app));
+    if let Err(msg) = profiles::validate(&profile) {
+        return Err(AetherError::Internal(msg));
+    }
+    let binary = engine::resolve(&app)?;
+    let data_dir = app_data_dir(&app);
+    std::fs::create_dir_all(&data_dir).map_err(|e| AetherError::Internal(e.to_string()))?;
+    let mut args = profile.as_args();
+    args.push("--register".into());
+    args.push(kind.clone());
+    let mut cmd = std::process::Command::new(&binary);
+    cmd.current_dir(&data_dir);
+    cmd.args(&args);
+    for (key, value) in profile.environment() {
+        cmd.env(key, value);
+    }
+    for key in profiles::PROXY_ENV_KEYS {
+        cmd.env_remove(key);
+    }
+    cmd.env("NO_PROXY", "localhost,127.0.0.1,::1");
+    cmd.env("no_proxy", "localhost,127.0.0.1,::1");
+    cmd.stdin(std::process::Stdio::null());
+    cmd.stdout(std::process::Stdio::piped());
+    cmd.stderr(std::process::Stdio::piped());
+    crate::childproc::hidden(&mut cmd);
+    let _ = app.emit(
+        LOG_EVENT,
+        LogEvent {
+            line: format!("[gui] registering identities: {kind}"),
+            timestamp: now_millis(),
+        },
+    );
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| AetherError::SpawnFailed(e.to_string()))?;
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let app_out = app.clone();
+    let out_thread = std::thread::spawn(move || {
+        if let Some(out) = stdout {
+            stream_registration_lines(out, app_out);
+        }
+    });
+    let app_err = app.clone();
+    let err_thread = std::thread::spawn(move || {
+        if let Some(err) = stderr {
+            stream_registration_lines(err, app_err);
+        }
+    });
+    let status = child
+        .wait()
+        .map_err(|e| AetherError::Internal(e.to_string()))?;
+    let _ = out_thread.join();
+    let _ = err_thread.join();
+    if status.success() {
+        let message = format!("Identities registered ({kind})");
+        let _ = app.emit(
+            LOG_EVENT,
+            LogEvent {
+                line: format!("[gui] {message}"),
+                timestamp: now_millis(),
+            },
+        );
+        Ok(message)
+    } else {
+        let message = format!(
+            "Identity registration failed ({kind}): exit {}",
+            status.code().unwrap_or(-1)
+        );
+        let _ = app.emit(
+            LOG_EVENT,
+            LogEvent {
+                line: format!("[gui] {message}"),
+                timestamp: now_millis(),
+            },
+        );
+        Err(AetherError::Internal(message))
+    }
 }
 
 fn set_state_and_emit(

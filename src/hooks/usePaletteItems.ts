@@ -104,6 +104,7 @@ export function usePaletteItems(setPanel: Setter): PaletteItem[] {
   const setCaptureMode = useConnectionStore((s) => s.setCaptureMode);
   const setDnsMode = useConnectionStore((s) => s.setDnsMode);
   const setZtGateway = useConnectionStore((s) => s.setZtGateway);
+  const setField = useConnectionStore((s) => s.setField);
   const runPublicIpCheck = useConnectionStore((s) => s.runPublicIpCheck);
 
   const torStatus = useIpChangerStore((s) => s.status);
@@ -280,14 +281,14 @@ export function usePaletteItems(setPanel: Setter): PaletteItem[] {
       { value: "auto", label: "Protocol: Auto", icon: Sparkles },
       { value: "masque", label: "Protocol: MASQUE", icon: Cloud },
       { value: "wireguard", label: "Protocol: WireGuard", icon: Zap },
-      { value: "gool", label: "Protocol: WARP-in-WARP", icon: Layers },
+      { value: "gool", label: "Protocol: gool", icon: Layers },
     ];
     for (const p of protocols) {
       const active = profile.protocol === p.value;
       items.push({
         id: `protocol-${p.value}`,
         label: active ? `${p.label} · active` : p.label,
-        hint: p.value === "auto" ? "Aether picks best" : p.value === "masque" ? "Disguised as HTTPS" : p.value === "wireguard" ? "Lighter & faster" : "Double tunnel",
+        hint: p.value === "auto" ? "Aether picks best" : p.value === "masque" ? "Disguised as HTTPS" : p.value === "wireguard" ? "Lighter & faster" : "WireGuard inside MASQUE — foreign exit via NAT64",
         keywords: `protocol ${p.value} ${p.label}`,
         group: "Protocol & tuning",
         icon: p.icon,
@@ -341,29 +342,76 @@ export function usePaletteItems(setPanel: Setter): PaletteItem[] {
       },
     );
 
-    const noize = profile.protocol === "auto" || profile.protocol === "masque"
-      ? (["firewall", "gfw", "light", "off"] as const).map((n) => ({
-          id: `noize-${n}`,
-          label: profile.masque_noize === n ? `Obfuscation: ${n} · active` : `Obfuscation: ${n}`,
-          hint: n === "firewall" ? "Balanced default" : n === "gfw" ? "Heavier — for strict censors" : n,
-          keywords: `noize obfuscation ${n} masque`,
-          run: () => {
-            if (!locked) void setMasqueNoize(n as typeof profile.masque_noize); else toast.error("Disconnect first to change this setting");
-            openAdvanced();
-          },
-        }))
-      : (["balanced", "aggressive", "light", "off"] as const).map((n) => ({
-          id: `noize-wg-${n}`,
-          label: profile.wg_noize === n ? `Obfuscation: ${n} · active` : `Obfuscation: ${n}`,
-          keywords: `noize obfuscation ${n} wireguard`,
-          hint: n,
-          run: () => {
-            if (!locked) void setWgNoize(n as typeof profile.wg_noize); else toast.error("Disconnect first to change this setting");
-            openAdvanced();
-          },
-        }));
+    const noizeValues = ["firewall", "balanced", "gfw", "aggressive", "light", "off"] as const;
+    const noizeHints: Record<(typeof noizeValues)[number], string> = {
+      firewall: "Default for MASQUE",
+      balanced: "Default for WireGuard and gool",
+      gfw: "Heavier — for strict censors",
+      aggressive: "Heaviest obfuscation",
+      light: "Gentlest obfuscation",
+      off: "No obfuscation",
+    };
+    const isMasqueProtocol = profile.protocol === "auto" || profile.protocol === "masque";
+    const noize = noizeValues.map((n) => ({
+      id: isMasqueProtocol ? `noize-${n}` : `noize-wg-${n}`,
+      label: (isMasqueProtocol ? profile.masque_noize : profile.wg_noize) === n
+        ? `Obfuscation: ${n} · active` : `Obfuscation: ${n}`,
+      hint: noizeHints[n],
+      keywords: `noize obfuscation ${n} ${isMasqueProtocol ? "masque" : "wireguard"}`,
+      run: () => {
+        if (!locked) {
+          if (isMasqueProtocol) void setMasqueNoize(n as typeof profile.masque_noize);
+          else void setWgNoize(n as typeof profile.wg_noize);
+        } else toast.error("Disconnect first to change this setting");
+        openAdvanced();
+      },
+    }));
     for (const n of noize) {
       items.push({ id: n.id, label: n.label, hint: n.hint, keywords: n.keywords, group: "Advanced", icon: EyeOff, run: n.run });
+    }
+
+    const engineToggles: { field: "fragment" | "tls_verify" | "insecure" | "no_data_check" | "gool_classic"; label: string; hint: string; keywords: string }[] = [
+      { field: "fragment", label: "Fragment ClientHello", hint: "--fragment", keywords: "fragment clienthello tls h2 api" },
+      { field: "tls_verify", label: "Verify gateway certificate", hint: "--tls-verify", keywords: "tls verify pin certificate" },
+      { field: "insecure", label: "Skip root checks", hint: "--insecure", keywords: "insecure certificate root" },
+      { field: "no_data_check", label: "Skip data-plane check", hint: "--no-data-check", keywords: "data check validation" },
+      { field: "gool_classic", label: "Classic gool (WARP-in-WARP)", hint: "--gool-classic", keywords: "gool classic wiw warp in warp" },
+    ];
+    for (const t of engineToggles) {
+      const active = profile[t.field];
+      items.push({
+        id: `toggle-${t.field}`,
+        label: active ? `${t.label}: on` : `${t.label}: off`,
+        hint: t.hint,
+        keywords: t.keywords,
+        group: "Advanced",
+        icon: Shield,
+        run: () => {
+          if (!locked) void setField(t.field, !active); else toast.error("Disconnect first to change this setting");
+          openAdvanced();
+        },
+      });
+    }
+
+    const engineFields: { field: "masque_sni" | "handshake_via" | "nat64" | "ech" | "api_address" | "routes_file"; label: string; keywords: string }[] = [
+      { field: "masque_sni", label: "MASQUE server name", keywords: "masque sni server name clienthello" },
+      { field: "handshake_via", label: "Handshake via", keywords: "handshake via region proxy h3" },
+      { field: "nat64", label: "NAT64", keywords: "nat64 gool country" },
+      { field: "ech", label: "Encrypted Client Hello", keywords: "ech encrypted client hello" },
+      { field: "api_address", label: "WARP API address", keywords: "api address warp register" },
+      { field: "routes_file", label: "Routes file", keywords: "routes file block direct" },
+    ];
+    for (const f of engineFields) {
+      const value = profile[f.field];
+      items.push({
+        id: `field-${f.field}`,
+        label: value ? `${f.label}: ${value}` : f.label,
+        hint: "Engine option",
+        keywords: f.keywords,
+        group: "Advanced",
+        icon: Settings2,
+        run: () => openAdvanced(`aether-field-${f.field}`),
+      });
     }
 
     items.push(
@@ -786,6 +834,7 @@ export function usePaletteItems(setPanel: Setter): PaletteItem[] {
     setCaptureMode,
     setDnsMode,
     setZtGateway,
+    setField,
     runPublicIpCheck,
     torStart,
     torStop,

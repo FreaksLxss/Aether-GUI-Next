@@ -36,9 +36,9 @@ const OPTIONS: QuickProtocolOption[] = [
   },
   {
     value: "gool",
-    label: "WARP-in-WARP",
+    label: "gool",
     icon: Layers,
-    description: "Double tunnel, maximum security",
+    description: "WireGuard inside MASQUE — foreign exit via NAT64",
   },
 ];
 

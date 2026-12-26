@@ -91,6 +91,8 @@ impl IpVersion {
 pub enum MasqueNoize {
     Firewall,
     Gfw,
+    Balanced,
+    Aggressive,
     Light,
     Off,
 }
@@ -100,6 +102,8 @@ impl MasqueNoize {
         match self {
             MasqueNoize::Firewall => "firewall",
             MasqueNoize::Gfw => "gfw",
+            MasqueNoize::Balanced => "balanced",
+            MasqueNoize::Aggressive => "aggressive",
             MasqueNoize::Light => "light",
             MasqueNoize::Off => "off",
         }
@@ -111,6 +115,8 @@ impl MasqueNoize {
 pub enum WgNoize {
     Balanced,
     Aggressive,
+    Firewall,
+    Gfw,
     Light,
     Off,
 }
@@ -120,8 +126,48 @@ impl WgNoize {
         match self {
             WgNoize::Balanced => "balanced",
             WgNoize::Aggressive => "aggressive",
+            WgNoize::Firewall => "firewall",
+            WgNoize::Gfw => "gfw",
             WgNoize::Light => "light",
             WgNoize::Off => "off",
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum Opener {
+    #[default]
+    Auto,
+    Stun,
+    #[serde(rename = "quic-v2", alias = "quic_v2")]
+    QuicV2,
+    Off,
+}
+
+impl Opener {
+    pub fn as_flag(&self) -> &'static str {
+        match self {
+            Opener::Auto => "auto",
+            Opener::Stun => "stun",
+            Opener::QuicV2 => "quic-v2",
+            Opener::Off => "off",
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum TlsAlps {
+    New,
+    Old,
+}
+
+impl TlsAlps {
+    pub fn as_flag(&self) -> &'static str {
+        match self {
+            TlsAlps::New => "new",
+            TlsAlps::Old => "old",
         }
     }
 }
@@ -348,6 +394,138 @@ pub struct ConnectionProfile {
     pub tcp_keepalive_secs: Option<u32>,
     #[serde(default)]
     pub tcp_connect_secs: Option<u32>,
+    #[serde(default)]
+    pub gool_classic: bool,
+    #[serde(default)]
+    pub gool_peer: Option<String>,
+    #[serde(default)]
+    pub nat64: Option<String>,
+    #[serde(default)]
+    pub peer: Option<String>,
+    #[serde(default)]
+    pub wg_peer: Option<String>,
+    #[serde(default)]
+    pub handshake_via: Option<String>,
+    #[serde(default)]
+    pub opener: Option<Opener>,
+    #[serde(default)]
+    pub h2_peer: Option<String>,
+    #[serde(default)]
+    pub masque_sni: Option<String>,
+    #[serde(default)]
+    pub ech: Option<String>,
+    #[serde(default)]
+    pub ech_dns: Option<String>,
+    #[serde(default)]
+    pub ech_domain: Option<String>,
+    #[serde(default)]
+    pub fragment: bool,
+    #[serde(default)]
+    pub fragment_size: Option<String>,
+    #[serde(default)]
+    pub fragment_delay: Option<String>,
+    #[serde(default)]
+    pub no_data_check: bool,
+    #[serde(default)]
+    pub validate_secs: Option<u32>,
+    #[serde(default)]
+    pub startup_secs: Option<u32>,
+    #[serde(default)]
+    pub reconnect_secs: Option<u32>,
+    #[serde(default)]
+    pub tls_verify: bool,
+    #[serde(default)]
+    pub insecure: bool,
+    #[serde(default)]
+    pub tls_ciphers: Option<String>,
+    #[serde(default)]
+    pub tls13_ciphers: Option<String>,
+    #[serde(default)]
+    pub tls_groups: Option<String>,
+    #[serde(default)]
+    pub tls_key_shares: Option<String>,
+    #[serde(default)]
+    pub disable_grease: bool,
+    #[serde(default)]
+    pub enable_grease_sigalgs: bool,
+    #[serde(default)]
+    pub tls_sigalgs: Option<String>,
+    #[serde(default)]
+    pub tls_cert_compression: Option<String>,
+    #[serde(default)]
+    pub tls_alps: Option<TlsAlps>,
+    #[serde(default)]
+    pub tls_trust_anchors: Option<String>,
+    #[serde(default)]
+    pub tls_server_padding: Option<u16>,
+    #[serde(default)]
+    pub enable_ech_grease: bool,
+    #[serde(default)]
+    pub disable_ocsp_stapling: bool,
+    #[serde(default)]
+    pub disable_sct: bool,
+    #[serde(default)]
+    pub disable_session_ticket: bool,
+    #[serde(default)]
+    pub disable_extension_permutation: bool,
+    #[serde(default)]
+    pub api_address: Option<String>,
+    #[serde(default)]
+    pub api_sni: Option<String>,
+    #[serde(default)]
+    pub api_host: Option<String>,
+    #[serde(default)]
+    pub config_path: Option<String>,
+    #[serde(default)]
+    pub wg_config_path: Option<String>,
+    #[serde(default)]
+    pub masque_config_path: Option<String>,
+    #[serde(default)]
+    pub routes_file: Option<String>,
+    #[serde(default)]
+    pub wg_keepalive: Option<u32>,
+    #[serde(default)]
+    pub wg_no_profile_retry: bool,
+    #[serde(default)]
+    pub wg_endpoint_cooldown_secs: Option<u32>,
+    #[serde(default)]
+    pub wg_stale_secs: Option<u32>,
+    #[serde(default)]
+    pub h2_keepalive_secs: Option<u32>,
+    #[serde(default)]
+    pub h2_keepalive_timeout_secs: Option<u32>,
+    #[serde(default)]
+    pub ironclad_port: Option<u16>,
+    #[serde(default)]
+    pub masque_mtu: Option<u16>,
+    #[serde(default)]
+    pub engine_tor_http: Option<String>,
+    #[serde(default)]
+    pub engine_tor_bridge_secs: Option<u32>,
+    #[serde(default)]
+    pub engine_tor_check: Option<String>,
+    #[serde(default)]
+    pub engine_tor_log: Option<String>,
+    #[serde(default)]
+    pub engine_psiphon_http: Option<String>,
+    #[serde(default)]
+    pub psiphon_config: Option<String>,
+    #[serde(default)]
+    pub psiphon_cdn_ips: Option<String>,
+    #[serde(default)]
+    pub psiphon_cdn_sni: Option<String>,
+    #[serde(default)]
+    pub psiphon_cdn_sets: Option<String>,
+    #[serde(default)]
+    pub psiphon_dir: Option<String>,
+    #[serde(default)]
+    pub psiphon_bin: Option<String>,
+    #[serde(default)]
+    pub psiphon_server_entries: Option<String>,
+    #[serde(default)]
+    pub native_lib_dir: Option<String>,
+    #[serde(default)]
+    pub psiphon_ready_secs: Option<u32>,
 }
 
 fn default_true() -> bool {
@@ -389,7 +567,11 @@ impl ConnectionProfile {
             Protocol::Auto => {}
             Protocol::Masque => args.push("--masque".into()),
             Protocol::Wireguard => args.push("--wg".into()),
-            Protocol::Gool => args.push("--gool".into()),
+            Protocol::Gool => args.push(if self.gool_classic {
+                "--gool-classic".into()
+            } else {
+                "--gool".into()
+            }),
         }
         args.push(match self.scan_mode {
             ScanMode::Turbo => "--turbo".into(),
@@ -429,16 +611,47 @@ impl ConnectionProfile {
                 args.push(up.into());
             }
         }
+        if let Some(ref peer) = self.peer {
+            let t = peer.trim();
+            if !t.is_empty() && socket_address(t, "peer").is_ok() {
+                args.push("--peer".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref peer) = self.wg_peer {
+            let t = peer.trim();
+            if !t.is_empty() && socket_address(t, "wg_peer").is_ok() {
+                args.push("--wg-peer".into());
+                args.push(t.into());
+            }
+        }
         if self.protocol == Protocol::Gool {
-            if let Some(ref wiw) = self.wiw_peers {
-                let entries: Vec<&str> = wiw
-                    .split(',')
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .collect();
-                if !wiw.trim().is_empty() && peer_list(wiw, "wiw_peers").is_ok() {
-                    args.push("--wiw-peers".into());
-                    args.push(entries.join(","));
+            if self.gool_classic {
+                if let Some(ref wiw) = self.wiw_peers {
+                    let entries: Vec<&str> = wiw
+                        .split(',')
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .collect();
+                    if !wiw.trim().is_empty() && peer_list(wiw, "wiw_peers").is_ok() {
+                        args.push("--wiw-peers".into());
+                        args.push(entries.join(","));
+                    }
+                }
+            } else {
+                if let Some(ref gp) = self.gool_peer {
+                    let t = gp.trim();
+                    if !t.is_empty() && socket_address(t, "gool_peer").is_ok() {
+                        args.push("--gool-peer".into());
+                        args.push(t.into());
+                    }
+                }
+                if let Some(ref n) = self.nat64 {
+                    let t = n.trim();
+                    if !t.is_empty() && nat64_tokens_ok(t) {
+                        args.push("--nat64".into());
+                        args.push(t.into());
+                    }
                 }
             }
         }
@@ -519,9 +732,12 @@ impl ConnectionProfile {
                 }
             }
         }
-        if !self.quic_v2
-            && !self.masque_http2
-            && matches!(self.protocol, Protocol::Auto | Protocol::Masque)
+        let h3_capable = !self.masque_http2
+            && match self.protocol {
+                Protocol::Auto | Protocol::Masque => true,
+                Protocol::Gool => !self.gool_classic,
+                Protocol::Wireguard => false,
+            }
             && !matches!(
                 self.engine_tor_mode,
                 EngineTorMode::TorReverse | EngineTorMode::TorOnly
@@ -529,9 +745,229 @@ impl ConnectionProfile {
             && !matches!(
                 self.engine_psiphon_mode,
                 EnginePsiphonMode::PsiphonReverse | EnginePsiphonMode::PsiphonOnly
-            )
-        {
+            );
+        if !self.quic_v2 && h3_capable {
             args.push("--no-quic-v2".into());
+        }
+        if let Some(ref via) = self.handshake_via {
+            let t = via.trim();
+            if !t.is_empty() {
+                args.push("--handshake-via".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(opener) = self.opener {
+            if opener != Opener::Auto {
+                args.push("--opener".into());
+                args.push(opener.as_flag().into());
+            }
+        }
+        if let Some(ref peer) = self.h2_peer {
+            let t = peer.trim();
+            if !t.is_empty() && socket_address(t, "h2_peer").is_ok() {
+                args.push("--h2-peer".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref sni) = self.masque_sni {
+            let t = sni.trim();
+            if !t.is_empty() && masque_sni_ok(t) {
+                args.push("--masque-sni".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref ech) = self.ech {
+            let t = ech.trim();
+            if !t.is_empty() {
+                args.push("--ech".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref dns) = self.ech_dns {
+            let t = dns.trim();
+            if !t.is_empty() {
+                args.push("--ech-dns".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref domain) = self.ech_domain {
+            let t = domain.trim();
+            if !t.is_empty() {
+                args.push("--ech-domain".into());
+                args.push(t.into());
+            }
+        }
+        if self.fragment {
+            args.push("--fragment".into());
+        }
+        if let Some(ref size) = self.fragment_size {
+            let t = size.trim();
+            if !t.is_empty() && fragment_range_ok(t) {
+                args.push("--fragment-size".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref delay) = self.fragment_delay {
+            let t = delay.trim();
+            if !t.is_empty() && fragment_range_ok(t) {
+                args.push("--fragment-delay".into());
+                args.push(t.into());
+            }
+        }
+        if self.no_data_check {
+            args.push("--no-data-check".into());
+        }
+        if let Some(n) = self.validate_secs {
+            args.push("--validate-secs".into());
+            args.push(n.to_string());
+        }
+        if let Some(n) = self.startup_secs {
+            args.push("--startup-secs".into());
+            args.push(n.to_string());
+        }
+        if let Some(n) = self.reconnect_secs {
+            args.push("--reconnect-secs".into());
+            args.push(n.to_string());
+        }
+        if self.tls_verify {
+            args.push("--tls-verify".into());
+        }
+        if self.insecure {
+            args.push("--insecure".into());
+        }
+        if let Some(ref v) = self.tls_ciphers {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--tls-ciphers".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref v) = self.tls13_ciphers {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--tls13-ciphers".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref v) = self.tls_groups {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--tls-groups".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref v) = self.tls_key_shares {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--tls-key-shares".into());
+                args.push(t.into());
+            }
+        }
+        if self.disable_grease {
+            args.push("--disable-grease".into());
+        }
+        if self.enable_grease_sigalgs {
+            args.push("--enable-grease-sigalgs".into());
+        }
+        if let Some(ref v) = self.tls_sigalgs {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--tls-sigalgs".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref v) = self.tls_cert_compression {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--tls-cert-compression".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(alps) = self.tls_alps {
+            args.push("--tls-alps".into());
+            args.push(alps.as_flag().into());
+        }
+        if let Some(ref v) = self.tls_trust_anchors {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--tls-trust-anchors".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(n) = self.tls_server_padding {
+            args.push("--tls-server-padding".into());
+            args.push(n.to_string());
+        }
+        if self.enable_ech_grease {
+            args.push("--enable-ech-grease".into());
+        }
+        if self.disable_ocsp_stapling {
+            args.push("--disable-ocsp-stapling".into());
+        }
+        if self.disable_sct {
+            args.push("--disable-sct".into());
+        }
+        if self.disable_session_ticket {
+            args.push("--disable-session-ticket".into());
+        }
+        if self.disable_extension_permutation {
+            args.push("--disable-extension-permutation".into());
+        }
+        if let Some(ref v) = self.api_address {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--api-address".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref v) = self.api_sni {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--api-sni".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref v) = self.api_host {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--api-host".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref v) = self.config_path {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--config".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref v) = self.wg_config_path {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--wg-config".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref v) = self.masque_config_path {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--masque-config".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(ref v) = self.routes_file {
+            let t = v.trim();
+            if !t.is_empty() {
+                args.push("--routes".into());
+                args.push(t.into());
+            }
+        }
+        if let Some(n) = self.wg_keepalive {
+            args.push("--keepalive".into());
+            args.push(n.to_string());
+        }
+        if self.wg_no_profile_retry {
+            args.push("--no-profile-retry".into());
         }
         if let Some(ref loc) = self.exit_loc {
             let t = loc.trim();
@@ -627,6 +1063,13 @@ impl ConnectionProfile {
                     args.push(t.into());
                 }
             }
+            if let Some(ref http) = self.engine_tor_http {
+                let t = http.trim();
+                if !t.is_empty() && t.parse::<std::net::SocketAddr>().is_ok() {
+                    args.push("--tor-http".into());
+                    args.push(t.into());
+                }
+            }
         }
         if let Some(flag) = self.engine_psiphon_mode.as_flag() {
             args.push(flag.into());
@@ -647,6 +1090,69 @@ impl ConnectionProfile {
                 let t = r.trim();
                 if !t.is_empty() {
                     args.push("--psiphon-region".into());
+                    args.push(t.into());
+                }
+            }
+            if let Some(ref http) = self.engine_psiphon_http {
+                let t = http.trim();
+                if !t.is_empty() && t.parse::<std::net::SocketAddr>().is_ok() {
+                    args.push("--psiphon-http".into());
+                    args.push(t.into());
+                }
+            }
+            if let Some(ref v) = self.psiphon_config {
+                let t = v.trim();
+                if !t.is_empty() {
+                    args.push("--psiphon-config".into());
+                    args.push(t.into());
+                }
+            }
+            if let Some(ref v) = self.psiphon_cdn_ips {
+                let t = v.trim();
+                if !t.is_empty() {
+                    args.push("--psiphon-cdn-ips".into());
+                    args.push(t.into());
+                }
+            }
+            if let Some(ref v) = self.psiphon_cdn_sni {
+                let t = v.trim();
+                if !t.is_empty() {
+                    args.push("--psiphon-cdn-sni".into());
+                    args.push(t.into());
+                }
+            }
+            if let Some(ref v) = self.psiphon_cdn_sets {
+                let t = v.trim();
+                if !t.is_empty() {
+                    args.push("--psiphon-cdn-sets".into());
+                    args.push(t.into());
+                }
+            }
+            if let Some(ref v) = self.psiphon_dir {
+                let t = v.trim();
+                if !t.is_empty() {
+                    args.push("--psiphon-dir".into());
+                    args.push(t.into());
+                }
+            }
+            if let Some(ref v) = self.psiphon_bin {
+                let t = v.trim();
+                if !t.is_empty() {
+                    args.push("--psiphon-bin".into());
+                    args.push(t.into());
+                }
+            }
+            if let Some(ref v) = self.psiphon_server_entries {
+                let t = v.trim();
+                if !t.is_empty() {
+                    args.push("--psiphon-server-entries".into());
+                    args.push(t.into());
+                }
+            }
+            if let Some(ref v) = self.native_lib_dir {
+                let t = v.trim();
+                if !t.is_empty() {
+                    args.push("--native-lib-dir".into());
                     args.push(t.into());
                 }
             }
@@ -695,6 +1201,24 @@ impl ConnectionProfile {
         if let Some(v) = self.tcp_connect_secs {
             set("AETHER_TCP_CONNECT_SECS", v.to_string());
         }
+        if let Some(v) = self.wg_endpoint_cooldown_secs {
+            set("AETHER_WG_ENDPOINT_COOLDOWN_SECS", v.to_string());
+        }
+        if let Some(v) = self.wg_stale_secs {
+            set("AETHER_WG_STALE_SECS", v.to_string());
+        }
+        if let Some(v) = self.h2_keepalive_secs {
+            set("AETHER_MASQUE_H2_KEEPALIVE_SECS", v.to_string());
+        }
+        if let Some(v) = self.h2_keepalive_timeout_secs {
+            set("AETHER_MASQUE_H2_KEEPALIVE_TIMEOUT_SECS", v.to_string());
+        }
+        if let Some(v) = self.ironclad_port {
+            set("AETHER_IRONCLAD_PORT", v.to_string());
+        }
+        if let Some(v) = self.masque_mtu {
+            set("AETHER_MASQUE_MTU", v.to_string());
+        }
         if self.engine_tor_mode != EngineTorMode::Disabled {
             if let Some(ref cc) = self.engine_tor_country {
                 let t = cc.trim();
@@ -707,6 +1231,26 @@ impl ConnectionProfile {
             }
             if let Some(v) = self.engine_tor_stall_secs {
                 set("AETHER_TOR_STALL_SECS", v.to_string());
+            }
+            if let Some(v) = self.engine_tor_bridge_secs {
+                set("AETHER_TOR_BRIDGE_SECS", v.to_string());
+            }
+            if let Some(ref check) = self.engine_tor_check {
+                let t = check.trim();
+                if !t.is_empty() {
+                    set("AETHER_TOR_CHECK", t.to_string());
+                }
+            }
+            if let Some(ref level) = self.engine_tor_log {
+                let t = level.trim();
+                if !t.is_empty() {
+                    set("AETHER_TOR_LOG", t.to_string());
+                }
+            }
+        }
+        if self.engine_psiphon_mode != EnginePsiphonMode::Disabled {
+            if let Some(v) = self.psiphon_ready_secs {
+                set("AETHER_PSIPHON_READY_SECS", v.to_string());
             }
         }
         env
@@ -789,6 +1333,72 @@ impl Default for ConnectionProfile {
             half_close_secs: None,
             tcp_keepalive_secs: None,
             tcp_connect_secs: None,
+            gool_classic: false,
+            gool_peer: None,
+            nat64: None,
+            peer: None,
+            wg_peer: None,
+            handshake_via: None,
+            opener: None,
+            h2_peer: None,
+            masque_sni: None,
+            ech: None,
+            ech_dns: None,
+            ech_domain: None,
+            fragment: false,
+            fragment_size: None,
+            fragment_delay: None,
+            no_data_check: false,
+            validate_secs: None,
+            startup_secs: None,
+            reconnect_secs: None,
+            tls_verify: false,
+            insecure: false,
+            tls_ciphers: None,
+            tls13_ciphers: None,
+            tls_groups: None,
+            tls_key_shares: None,
+            disable_grease: false,
+            enable_grease_sigalgs: false,
+            tls_sigalgs: None,
+            tls_cert_compression: None,
+            tls_alps: None,
+            tls_trust_anchors: None,
+            tls_server_padding: None,
+            enable_ech_grease: false,
+            disable_ocsp_stapling: false,
+            disable_sct: false,
+            disable_session_ticket: false,
+            disable_extension_permutation: false,
+            api_address: None,
+            api_sni: None,
+            api_host: None,
+            config_path: None,
+            wg_config_path: None,
+            masque_config_path: None,
+            routes_file: None,
+            wg_keepalive: None,
+            wg_no_profile_retry: false,
+            wg_endpoint_cooldown_secs: None,
+            wg_stale_secs: None,
+            h2_keepalive_secs: None,
+            h2_keepalive_timeout_secs: None,
+            ironclad_port: None,
+            masque_mtu: None,
+            engine_tor_http: None,
+            engine_tor_bridge_secs: None,
+            engine_tor_check: None,
+            engine_tor_log: None,
+            engine_psiphon_http: None,
+            psiphon_config: None,
+            psiphon_cdn_ips: None,
+            psiphon_cdn_sni: None,
+            psiphon_cdn_sets: None,
+            psiphon_dir: None,
+            psiphon_bin: None,
+            psiphon_server_entries: None,
+            native_lib_dir: None,
+            psiphon_ready_secs: None,
         }
     }
 }
@@ -856,6 +1466,233 @@ fn exit_loc_tokens_ok(value: &str) -> bool {
         })
 }
 
+fn domain_name_ok(value: &str) -> bool {
+    let name = value.strip_suffix('.').unwrap_or(value);
+    !name.is_empty()
+        && name.len() <= 253
+        && name.parse::<std::net::IpAddr>().is_err()
+        && name.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        })
+}
+
+fn masque_sni_ok(value: &str) -> bool {
+    let v = value.trim();
+    if v.is_empty() || v.eq_ignore_ascii_case("auto") {
+        return true;
+    }
+    v.split(',').all(|raw| {
+        let name = raw.trim();
+        !name.is_empty() && !name.eq_ignore_ascii_case("auto") && domain_name_ok(name)
+    })
+}
+
+fn nat64_tokens_ok(value: &str) -> bool {
+    let v = value.trim();
+    if v.is_empty() || v.eq_ignore_ascii_case("auto") || v.eq_ignore_ascii_case("off") {
+        return true;
+    }
+    v.split(',').all(|raw| {
+        let t = raw.trim();
+        if t.len() == 2 && t.bytes().all(|b| b.is_ascii_alphabetic()) {
+            matches!(t.to_ascii_uppercase().as_str(), "NL" | "GB" | "FI" | "US")
+        } else if let Some((addr, prefix)) = t.split_once('/') {
+            prefix.trim() == "96"
+                && addr
+                    .trim()
+                    .trim_start_matches('[')
+                    .trim_end_matches(']')
+                    .parse::<std::net::Ipv6Addr>()
+                    .is_ok()
+        } else {
+            false
+        }
+    })
+}
+
+fn fragment_range_ok(value: &str) -> bool {
+    let number = |s: &str| -> Option<u32> {
+        let t = s.trim();
+        if t.is_empty() || !t.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        t.parse::<u32>().ok()
+    };
+    match value.split_once('-') {
+        Some((a, b)) => match (number(a), number(b)) {
+            (Some(lo), Some(hi)) => lo > 0 && hi >= lo,
+            _ => false,
+        },
+        None => number(value).is_some_and(|n| n > 0),
+    }
+}
+
+fn base64_ok(value: &str) -> bool {
+    let v = value.trim();
+    !v.is_empty()
+        && v.len() % 4 == 0
+        && v.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'=')
+}
+
+fn ech_dns_ok(value: &str) -> bool {
+    let v = value.trim();
+    if v.is_empty() {
+        return true;
+    }
+    let (base, params) = match v.split_once('@') {
+        Some((b, p)) => (b, Some(p)),
+        None => (v, None),
+    };
+    let rest = if let Some(r) = base
+        .strip_prefix("udp://")
+        .or_else(|| base.strip_prefix("tcp://"))
+        .or_else(|| base.strip_prefix("https://"))
+    {
+        r
+    } else {
+        return false;
+    };
+    if rest.is_empty() || rest.chars().any(char::is_whitespace) {
+        return false;
+    }
+    if let Some(p) = params {
+        for part in p.split('@') {
+            if let Some(addr) = part.strip_prefix("address=") {
+                if addr.is_empty() {
+                    return false;
+                }
+            } else if let Some(sni) = part.strip_prefix("sni=") {
+                if !domain_name_ok(sni) {
+                    return false;
+                }
+            } else {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+fn host_port_ok(value: &str, require_port: bool) -> bool {
+    let v = value.trim();
+    if v.is_empty() {
+        return !require_port;
+    }
+    if v.starts_with('[') {
+        let Some(close) = v.find(']') else {
+            return false;
+        };
+        if v[1..close].parse::<std::net::Ipv6Addr>().is_err() {
+            return false;
+        }
+        let rest = &v[close + 1..];
+        if rest.is_empty() {
+            return !require_port;
+        }
+        return rest
+            .strip_prefix(':')
+            .is_some_and(|p| p.parse::<u16>().is_ok_and(|n| n > 0));
+    }
+    if let Some((host, port)) = v.rsplit_once(':') {
+        if host.contains(':') {
+            return false;
+        }
+        if !(domain_name_ok(host) || host.parse::<std::net::Ipv4Addr>().is_ok()) {
+            return false;
+        }
+        return port.parse::<u16>().is_ok_and(|n| n > 0);
+    }
+    !require_port && (domain_name_ok(v) || v.parse::<std::net::Ipv4Addr>().is_ok())
+}
+
+fn proxy_url_ok(value: &str) -> bool {
+    let v = value.trim();
+    if v.is_empty() || v.chars().any(char::is_whitespace) {
+        return false;
+    }
+    let rest = if let Some(r) = v
+        .strip_prefix("socks5://")
+        .or_else(|| v.strip_prefix("socks5h://"))
+        .or_else(|| v.strip_prefix("http://"))
+    {
+        r
+    } else if v.contains("://") {
+        return false;
+    } else {
+        v
+    };
+    let hostport = rest.rsplit_once('@').map(|(_, h)| h).unwrap_or(rest);
+    host_port_ok(hostport, true)
+}
+
+fn colon_list_ok(value: &str) -> bool {
+    let v = value.trim();
+    !v.is_empty()
+        && v.split(':')
+            .all(|t| !t.is_empty() && !t.chars().any(char::is_whitespace))
+}
+
+fn cert_compression_ok(value: &str) -> bool {
+    let v = value.trim();
+    if v.is_empty() {
+        return true;
+    }
+    let mut seen = Vec::new();
+    for token in v.split(':') {
+        if !matches!(token, "zlib" | "brotli" | "zstd") || seen.contains(&token) {
+            return false;
+        }
+        seen.push(token);
+    }
+    true
+}
+
+fn trust_anchors_ok(value: &str) -> bool {
+    let v = value.trim();
+    !v.is_empty()
+        && v.split(':').all(|id| {
+            !id.is_empty()
+                && id.split('.').all(|part| {
+                    !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())
+                })
+        })
+}
+
+fn sigalgs_ok(value: &str) -> bool {
+    let v = value.trim();
+    !v.is_empty()
+        && v.split(':').all(|name| {
+            !name.is_empty()
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        })
+}
+
+fn cdn_sets_ok(value: &str) -> bool {
+    const SETS: &[&str] = &[
+        "cloudflare",
+        "fastly",
+        "cloudfront",
+        "psiphon-akamai",
+        "psiphon-bunny",
+        "vercel",
+        "github",
+        "curated-fronting",
+        "legacy-android-overrides",
+    ];
+    value
+        .split([' ', '\t', '\n', '\r', ',', ';'])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .all(|s| SETS.contains(&s.to_ascii_lowercase().as_str()))
+}
+
 pub fn validate(p: &ConnectionProfile) -> Result<(), String> {
     use std::net::IpAddr;
     let mut listeners = vec![(
@@ -882,6 +1719,16 @@ pub fn validate(p: &ConnectionProfile) -> Result<(), String> {
             .filter(|s| !s.trim().is_empty())
             .unwrap_or("127.0.0.1:1820");
         listeners.push(("engine_tor_bind", socket_address(bind, "engine_tor_bind")?));
+        if let Some(http) = p
+            .engine_tor_http
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+        {
+            listeners.push((
+                "engine_tor_http",
+                socket_address(http, "engine_tor_http")?,
+            ));
+        }
     }
     if matches!(
         p.engine_psiphon_mode,
@@ -896,6 +1743,16 @@ pub fn validate(p: &ConnectionProfile) -> Result<(), String> {
             "engine_psiphon_bind",
             socket_address(bind, "engine_psiphon_bind")?,
         ));
+        if let Some(http) = p
+            .engine_psiphon_http
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+        {
+            listeners.push((
+                "engine_psiphon_http",
+                socket_address(http, "engine_psiphon_http")?,
+            ));
+        }
     }
     for (i, (name, addr)) in listeners.iter().enumerate() {
         for (other_name, other) in &listeners[..i] {
@@ -906,18 +1763,17 @@ pub fn validate(p: &ConnectionProfile) -> Result<(), String> {
             }
         }
     }
-    if p.engine_tor_mode == EngineTorMode::TorReverse
-        && matches!(p.protocol, Protocol::Wireguard | Protocol::Gool)
-    {
+    let needs_udp_to_warp = p.protocol == Protocol::Wireguard
+        || (p.protocol == Protocol::Gool && p.gool_classic);
+    if p.engine_tor_mode == EngineTorMode::TorReverse && needs_udp_to_warp {
         return Err(
-            "tor-reverse requires MASQUE (forces HTTP/2, incompatible with WireGuard/gool)".into(),
+            "tor-reverse requires MASQUE (forces HTTP/2, incompatible with WireGuard/gool-classic)"
+                .into(),
         );
     }
-    if p.engine_psiphon_mode == EnginePsiphonMode::PsiphonReverse
-        && matches!(p.protocol, Protocol::Wireguard | Protocol::Gool)
-    {
+    if p.engine_psiphon_mode == EnginePsiphonMode::PsiphonReverse && needs_udp_to_warp {
         return Err(
-            "psiphon-reverse requires MASQUE (forces HTTP/2, incompatible with WireGuard/gool)"
+            "psiphon-reverse requires MASQUE (forces HTTP/2, incompatible with WireGuard/gool-classic)"
                 .into(),
         );
     }
@@ -947,8 +1803,25 @@ pub fn validate(p: &ConnectionProfile) -> Result<(), String> {
     let warp_active = p.engine_tor_mode != EngineTorMode::TorOnly
         && p.engine_psiphon_mode != EnginePsiphonMode::PsiphonOnly;
     if warp_active && p.protocol == Protocol::Gool {
-        if let Some(w) = p.wiw_peers.as_deref().filter(|s| !s.trim().is_empty()) {
-            peer_list(w, "wiw_peers")?;
+        if p.gool_classic {
+            if let Some(w) = p.wiw_peers.as_deref().filter(|s| !s.trim().is_empty()) {
+                peer_list(w, "wiw_peers")?;
+            }
+        } else {
+            if let Some(gp) = p
+                .gool_peer
+                .as_deref()
+                .filter(|s| !s.trim().is_empty())
+            {
+                socket_address(gp, "gool_peer")?;
+            }
+            if let Some(n) = p.nat64.as_deref().filter(|s| !s.trim().is_empty()) {
+                if !nat64_tokens_ok(n) {
+                    return Err(
+                        "nat64: use auto, off, NL/GB/FI/US countries, or IPv6 /96 prefixes".into(),
+                    );
+                }
+            }
         }
     }
     if warp_active && p.mim && matches!(p.protocol, Protocol::Auto | Protocol::Masque) {
@@ -958,6 +1831,199 @@ pub fn validate(p: &ConnectionProfile) -> Result<(), String> {
             .filter(|s| !s.trim().is_empty() && !s.trim().eq_ignore_ascii_case("auto"))
         {
             peer_list(m, "mim_peers")?;
+        }
+    }
+    for (field, value) in [
+        ("peer", p.peer.as_deref()),
+        ("wg_peer", p.wg_peer.as_deref()),
+        ("h2_peer", p.h2_peer.as_deref()),
+    ] {
+        if let Some(v) = value.filter(|s| !s.trim().is_empty()) {
+            socket_address(v, field)?;
+        }
+    }
+    if let Some(sni) = p.masque_sni.as_deref().filter(|s| !s.trim().is_empty()) {
+        if !masque_sni_ok(sni) {
+            return Err(
+                "masque_sni: use auto, one domain name, or a comma list of domain names".into(),
+            );
+        }
+    }
+    if let Some(ech) = p.ech.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        if !ech.eq_ignore_ascii_case("auto") && !base64_ok(ech) {
+            return Err("ech: use auto or a base64 ECHConfigList".into());
+        }
+    }
+    if let Some(dns) = p.ech_dns.as_deref().filter(|s| !s.trim().is_empty()) {
+        if !ech_dns_ok(dns) {
+            return Err(
+                "ech_dns: use udp://ip[:port], tcp://ip[:port], or https://url with optional @address= and @sni="
+                    .into(),
+            );
+        }
+    }
+    if let Some(domain) = p.ech_domain.as_deref().filter(|s| !s.trim().is_empty()) {
+        if !domain_name_ok(domain.trim()) {
+            return Err("ech_domain: use a domain name".into());
+        }
+    }
+    for (field, value) in [
+        ("fragment_size", p.fragment_size.as_deref()),
+        ("fragment_delay", p.fragment_delay.as_deref()),
+    ] {
+        if let Some(v) = value.map(str::trim).filter(|s| !s.is_empty()) {
+            if !fragment_range_ok(v) {
+                return Err(format!("{field}: use a number or a range such as 8-16"));
+            }
+        }
+    }
+    if let Some(via) = p
+        .handshake_via
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        let region = via.len() == 2 && via.bytes().all(|b| b.is_ascii_alphabetic());
+        if !region && !proxy_url_ok(via) {
+            return Err(
+                "handshake_via: use a two-letter region such as DE, or a socks5:// or http:// proxy URL"
+                    .into(),
+            );
+        }
+        if p.masque_http2 {
+            return Err(
+                "handshake_via hands an HTTP/3 connection over to this line, so it does not work with HTTP/2"
+                    .into(),
+            );
+        }
+        if p.ip_version == IpVersion::V6 {
+            return Err("handshake_via needs IPv4 gateways, so it does not work with IPv6-only".into());
+        }
+        if !region
+            && p.upstream_proxy
+                .as_deref()
+                .is_some_and(|s| !s.trim().is_empty())
+        {
+            return Err(
+                "handshake_via with a proxy does not combine with an upstream proxy".into(),
+            );
+        }
+        if needs_udp_to_warp {
+            return Err(
+                "handshake_via works with MASQUE, gool over MASQUE or MiM, not WireGuard or classic gool"
+                    .into(),
+            );
+        }
+        if p.engine_tor_mode == EngineTorMode::TorReverse
+            || p.engine_psiphon_mode == EnginePsiphonMode::PsiphonReverse
+        {
+            return Err(
+                "handshake_via does not work with tor-reverse or psiphon-reverse".into(),
+            );
+        }
+    }
+    if let Some(v) = p.api_address.as_deref().filter(|s| !s.trim().is_empty()) {
+        if !host_port_ok(v, false) {
+            return Err("api_address: use an IP address or domain name, with or without a port".into());
+        }
+    }
+    for (field, value) in [
+        ("api_sni", p.api_sni.as_deref()),
+        ("api_host", p.api_host.as_deref()),
+    ] {
+        if let Some(v) = value.map(str::trim).filter(|s| !s.is_empty()) {
+            if !domain_name_ok(v) {
+                return Err(format!("{field}: use a domain name"));
+            }
+        }
+    }
+    for (field, value) in [
+        ("tls_ciphers", p.tls_ciphers.as_deref()),
+        ("tls13_ciphers", p.tls13_ciphers.as_deref()),
+        ("tls_groups", p.tls_groups.as_deref()),
+        ("tls_key_shares", p.tls_key_shares.as_deref()),
+    ] {
+        if let Some(v) = value.map(str::trim).filter(|s| !s.is_empty()) {
+            if !colon_list_ok(v) {
+                return Err(format!("{field}: use colon-separated names with no spaces"));
+            }
+        }
+    }
+    if let Some(v) = p
+        .tls_sigalgs
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        if !sigalgs_ok(v) {
+            return Err("tls_sigalgs: use colon-separated BoringSSL signature algorithm names".into());
+        }
+    }
+    if let Some(v) = p
+        .tls_cert_compression
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        if !cert_compression_ok(v) {
+            return Err("tls_cert_compression: use zlib, brotli and zstd, each once, separated by :".into());
+        }
+    }
+    if let Some(v) = p
+        .tls_trust_anchors
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        if !trust_anchors_ok(v) {
+            return Err("tls_trust_anchors: use colon-separated dotted-decimal IDs such as 11129.9.1".into());
+        }
+    }
+    if let Some(mtu) = p.masque_mtu {
+        if !(576..=1500).contains(&mtu) {
+            return Err("masque_mtu: must be an integer from 576 to 1500".into());
+        }
+    }
+    if let Some(port) = p.ironclad_port {
+        if port == 0 {
+            return Err("ironclad_port: must be an integer from 1 to 65535".into());
+        }
+    }
+    if p.engine_tor_mode != EngineTorMode::Disabled {
+        if let Some(check) = p
+            .engine_tor_check
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            if !host_port_ok(check, true) {
+                return Err("engine_tor_check: use host:port".into());
+            }
+        }
+        if let Some(level) = p
+            .engine_tor_log
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            if !matches!(level, "info" | "debug" | "trace") {
+                return Err("engine_tor_log: use info, debug or trace".into());
+            }
+        }
+    }
+    if p.engine_psiphon_mode != EnginePsiphonMode::Disabled {
+        if let Some(sets) = p
+            .psiphon_cdn_sets
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            if !cdn_sets_ok(sets) {
+                return Err(
+                    "psiphon_cdn_sets: use cloudflare, fastly, cloudfront, psiphon-akamai, psiphon-bunny, vercel, github, curated-fronting or legacy-android-overrides"
+                        .into(),
+                );
+            }
         }
     }
     if p.capture_mode != CaptureMode::Proxy {
@@ -1267,7 +2333,7 @@ mod tests {
     }
 
     #[test]
-    fn wiw_peers_only_for_gool() {
+    fn wiw_peers_only_for_classic_gool() {
         for proto in [Protocol::Auto, Protocol::Masque, Protocol::Wireguard] {
             let mut p = ConnectionProfile {
                 protocol: proto.clone(),
@@ -1279,16 +2345,26 @@ mod tests {
                 "emitted for {proto:?}"
             );
         }
+        let mut modern = ConnectionProfile {
+            protocol: Protocol::Gool,
+            ..ConnectionProfile::default()
+        };
+        modern.wiw_peers = Some("162.159.192.1:2408".into());
+        assert!(!modern.as_args().iter().any(|a| a == "--wiw-peers"));
+        modern.gool_classic = true;
+        assert!(modern.as_args().iter().any(|a| a == "--wiw-peers"));
     }
 
     #[test]
     fn gool_wiw_peers_emitted_and_normalized() {
         let mut p = ConnectionProfile {
             protocol: Protocol::Gool,
+            gool_classic: true,
             ..ConnectionProfile::default()
         };
         p.wiw_peers = Some(" 162.159.192.1:2408, 188.114.96.1:2408 ".into());
         let args = p.as_args();
+        assert!(args.contains(&"--gool-classic".into()));
         let i = args
             .iter()
             .position(|a| a == "--wiw-peers")
@@ -1303,6 +2379,7 @@ mod tests {
     fn gool_single_wiw_hop_emitted() {
         let mut p = ConnectionProfile {
             protocol: Protocol::Gool,
+            gool_classic: true,
             ..ConnectionProfile::default()
         };
         p.wiw_peers = Some("162.159.192.1:2408".into());
@@ -1321,10 +2398,350 @@ mod tests {
     fn gool_wiw_peer_without_port_is_dropped() {
         let mut p = ConnectionProfile {
             protocol: Protocol::Gool,
+            gool_classic: true,
             ..ConnectionProfile::default()
         };
         p.wiw_peers = Some("162.159.192.1:2408,188.114.96.1".into());
         assert!(!p.as_args().iter().any(|a| a == "--wiw-peers"));
+    }
+
+    #[test]
+    fn modern_gool_emits_peer_and_nat64() {
+        let mut p = ConnectionProfile {
+            protocol: Protocol::Gool,
+            gool_peer: Some("162.159.192.1:2408".into()),
+            nat64: Some("GB".into()),
+            ..ConnectionProfile::default()
+        };
+        let args = p.as_args();
+        assert!(args.contains(&"--gool".into()));
+        assert!(!args.contains(&"--gool-classic".into()));
+        let get = |flag: &str| {
+            args.iter()
+                .position(|a| a == flag)
+                .map(|i| args[i + 1].clone())
+        };
+        assert_eq!(get("--gool-peer").as_deref(), Some("162.159.192.1:2408"));
+        assert_eq!(get("--nat64").as_deref(), Some("GB"));
+        assert!(validate(&p).is_ok());
+        p.nat64 = Some("XX".into());
+        assert!(validate(&p).is_err());
+        p.nat64 = Some("2a00:1098:2b::1:0:0/96".into());
+        assert!(validate(&p).is_ok());
+        p.nat64 = Some("off".into());
+        assert!(validate(&p).is_ok());
+    }
+
+    #[test]
+    fn handshake_via_and_opener_emit_and_validate() {
+        let mut p = ConnectionProfile {
+            handshake_via: Some("DE".into()),
+            opener: Some(Opener::Stun),
+            ..ConnectionProfile::default()
+        };
+        let args = p.as_args();
+        let get = |flag: &str| {
+            args.iter()
+                .position(|a| a == flag)
+                .map(|i| args[i + 1].clone())
+        };
+        assert_eq!(get("--handshake-via").as_deref(), Some("DE"));
+        assert_eq!(get("--opener").as_deref(), Some("stun"));
+        assert!(validate(&p).is_ok());
+        p.masque_http2 = true;
+        assert!(validate(&p).is_err());
+        p.masque_http2 = false;
+        p.ip_version = IpVersion::V6;
+        assert!(validate(&p).is_err());
+        p.ip_version = IpVersion::V4;
+        p.protocol = Protocol::Wireguard;
+        assert!(validate(&p).is_err());
+        p.protocol = Protocol::Gool;
+        p.gool_classic = true;
+        assert!(validate(&p).is_err());
+        p.gool_classic = false;
+        assert!(validate(&p).is_ok());
+        p.handshake_via = Some("socks5://127.0.0.1:1080".into());
+        assert!(validate(&p).is_ok());
+        p.upstream_proxy = Some("socks5://127.0.0.1:1081".into());
+        assert!(validate(&p).is_err());
+        p.upstream_proxy = None;
+        p.handshake_via = Some("bogus".into());
+        assert!(validate(&p).is_err());
+        p.handshake_via = None;
+        p.opener = Some(Opener::Auto);
+        assert!(!p.as_args().iter().any(|a| a == "--opener"));
+    }
+
+    #[test]
+    fn masque_sni_ech_and_api_options_validate() {
+        let mut p = ConnectionProfile {
+            masque_sni: Some("www.cloudflare.com,cdnjs.cloudflare.com".into()),
+            ech: Some("auto".into()),
+            ech_dns: Some("https://doq.dns4all.eu/dns-query@address=2.2.2.2@sni=google.com".into()),
+            ech_domain: Some("cloudflare-ech.com".into()),
+            api_address: Some("162.159.137.105".into()),
+            api_sni: Some("api.devices.cloudflare.com".into()),
+            api_host: Some("api.cloudflareclient.com".into()),
+            ..ConnectionProfile::default()
+        };
+        assert!(validate(&p).is_ok(), "{:?}", validate(&p));
+        let args = p.as_args();
+        let get = |flag: &str| {
+            args.iter()
+                .position(|a| a == flag)
+                .map(|i| args[i + 1].clone())
+        };
+        assert_eq!(get("--masque-sni").as_deref(), Some("www.cloudflare.com,cdnjs.cloudflare.com"));
+        assert_eq!(get("--ech").as_deref(), Some("auto"));
+        assert_eq!(get("--api-address").as_deref(), Some("162.159.137.105"));
+        assert_eq!(get("--api-sni").as_deref(), Some("api.devices.cloudflare.com"));
+        assert_eq!(get("--api-host").as_deref(), Some("api.cloudflareclient.com"));
+        p.masque_sni = Some("auto,www.cloudflare.com".into());
+        assert!(validate(&p).is_err());
+        p.masque_sni = Some("162.159.192.1".into());
+        assert!(validate(&p).is_err());
+        p.masque_sni = Some("auto".into());
+        assert!(validate(&p).is_ok());
+        p.ech = Some("not base64!".into());
+        assert!(validate(&p).is_err());
+        p.ech = Some("AEn+DQBFKwAgACABWIHUGj4u+SBjywIA".into());
+        assert!(validate(&p).is_ok());
+        p.ech_dns = Some("ftp://1.1.1.1".into());
+        assert!(validate(&p).is_err());
+        p.ech_dns = Some("udp://1.1.1.1".into());
+        assert!(validate(&p).is_ok());
+        p.api_sni = Some("162.159.137.105".into());
+        assert!(validate(&p).is_err());
+        p.api_sni = None;
+        p.api_address = Some("188.114.97.6:2053".into());
+        assert!(validate(&p).is_ok());
+        p.api_address = Some("[2606:4700:7::a29f:8969]:443".into());
+        assert!(validate(&p).is_ok());
+        p.api_address = Some("bad host".into());
+        assert!(validate(&p).is_err());
+    }
+
+    #[test]
+    fn tls_fingerprint_options_emit_and_validate() {
+        let mut p = ConnectionProfile {
+            tls_verify: true,
+            insecure: true,
+            tls_ciphers: Some("ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256".into()),
+            tls13_ciphers: Some("TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256".into()),
+            tls_groups: Some("X25519MLKEM768:X25519:P-256".into()),
+            tls_key_shares: Some("X25519:P-256".into()),
+            disable_grease: true,
+            enable_grease_sigalgs: true,
+            tls_sigalgs: Some("ecdsa_secp256r1_sha256:rsa_pss_rsae_sha256".into()),
+            tls_cert_compression: Some("brotli".into()),
+            tls_alps: Some(TlsAlps::New),
+            tls_trust_anchors: Some("11129.9.1:11129.9.4".into()),
+            tls_server_padding: Some(6000),
+            enable_ech_grease: true,
+            disable_ocsp_stapling: true,
+            disable_sct: true,
+            disable_session_ticket: true,
+            disable_extension_permutation: true,
+            ..ConnectionProfile::default()
+        };
+        assert!(validate(&p).is_ok(), "{:?}", validate(&p));
+        let args = p.as_args();
+        for flag in [
+            "--tls-verify",
+            "--insecure",
+            "--disable-grease",
+            "--enable-grease-sigalgs",
+            "--enable-ech-grease",
+            "--disable-ocsp-stapling",
+            "--disable-sct",
+            "--disable-session-ticket",
+            "--disable-extension-permutation",
+        ] {
+            assert!(args.contains(&flag.into()), "missing {flag}");
+        }
+        let get = |flag: &str| {
+            args.iter()
+                .position(|a| a == flag)
+                .map(|i| args[i + 1].clone())
+        };
+        assert_eq!(get("--tls-alps").as_deref(), Some("new"));
+        assert_eq!(get("--tls-server-padding").as_deref(), Some("6000"));
+        assert_eq!(get("--tls-cert-compression").as_deref(), Some("brotli"));
+        p.tls_cert_compression = Some("zlib:zlib".into());
+        assert!(validate(&p).is_err());
+        p.tls_cert_compression = Some("zlib:brotli:zstd".into());
+        assert!(validate(&p).is_ok());
+        p.tls_trust_anchors = Some("not-an-id".into());
+        assert!(validate(&p).is_err());
+        p.tls_trust_anchors = Some("11129.9.1".into());
+        assert!(validate(&p).is_ok());
+        p.tls_sigalgs = Some("bad name".into());
+        assert!(validate(&p).is_err());
+        p.tls_sigalgs = None;
+        p.tls_groups = Some("P-256::X25519".into());
+        assert!(validate(&p).is_err());
+        p.tls_groups = None;
+        p.tls_alps = Some(TlsAlps::Old);
+        assert!(args_contains(&p.as_args(), "--tls-alps", "old"));
+    }
+
+    fn args_contains(args: &[String], flag: &str, value: &str) -> bool {
+        args.windows(2).any(|w| w[0] == flag && w[1] == value)
+    }
+
+    #[test]
+    fn fragment_and_timing_options_emit() {
+        let mut p = ConnectionProfile {
+            fragment: true,
+            fragment_size: Some("8-16".into()),
+            fragment_delay: Some("2-10".into()),
+            no_data_check: true,
+            validate_secs: Some(15),
+            startup_secs: Some(45),
+            reconnect_secs: Some(4),
+            h2_peer: Some("162.159.192.1:443".into()),
+            peer: Some("162.159.196.1:443".into()),
+            wg_peer: Some("162.159.192.1:2408".into()),
+            wg_keepalive: Some(10),
+            wg_no_profile_retry: true,
+            ..ConnectionProfile::default()
+        };
+        assert!(validate(&p).is_ok(), "{:?}", validate(&p));
+        let args = p.as_args();
+        for flag in ["--fragment", "--no-data-check", "--no-profile-retry"] {
+            assert!(args.contains(&flag.into()), "missing {flag}");
+        }
+        for (flag, value) in [
+            ("--fragment-size", "8-16"),
+            ("--fragment-delay", "2-10"),
+            ("--validate-secs", "15"),
+            ("--startup-secs", "45"),
+            ("--reconnect-secs", "4"),
+            ("--h2-peer", "162.159.192.1:443"),
+            ("--peer", "162.159.196.1:443"),
+            ("--wg-peer", "162.159.192.1:2408"),
+            ("--keepalive", "10"),
+        ] {
+            assert!(args_contains(&args, flag, value), "missing {flag} {value}");
+        }
+        p.fragment_size = Some("16-8".into());
+        assert!(validate(&p).is_err());
+        p.fragment_size = Some("abc".into());
+        assert!(validate(&p).is_err());
+        p.fragment_size = Some("16".into());
+        assert!(validate(&p).is_ok());
+        p.h2_peer = Some("not-a-peer".into());
+        assert!(validate(&p).is_err());
+    }
+
+    #[test]
+    fn config_paths_routes_and_env_tunings_emit() {
+        let mut p = ConnectionProfile {
+            config_path: Some("/data/aether.toml".into()),
+            wg_config_path: Some("/data/wg.toml".into()),
+            masque_config_path: Some("/data/masque.toml".into()),
+            routes_file: Some("/data/routes.conf".into()),
+            wg_endpoint_cooldown_secs: Some(120),
+            wg_stale_secs: Some(20),
+            h2_keepalive_secs: Some(10),
+            h2_keepalive_timeout_secs: Some(15),
+            ironclad_port: Some(8080),
+            masque_mtu: Some(1400),
+            ..ConnectionProfile::default()
+        };
+        assert!(validate(&p).is_ok(), "{:?}", validate(&p));
+        let args = p.as_args();
+        for (flag, value) in [
+            ("--config", "/data/aether.toml"),
+            ("--wg-config", "/data/wg.toml"),
+            ("--masque-config", "/data/masque.toml"),
+            ("--routes", "/data/routes.conf"),
+        ] {
+            assert!(args_contains(&args, flag, value), "missing {flag}");
+        }
+        let env = p.environment();
+        let get = |key: &str| {
+            env.iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.clone())
+        };
+        assert_eq!(get("AETHER_WG_ENDPOINT_COOLDOWN_SECS").as_deref(), Some("120"));
+        assert_eq!(get("AETHER_WG_STALE_SECS").as_deref(), Some("20"));
+        assert_eq!(get("AETHER_MASQUE_H2_KEEPALIVE_SECS").as_deref(), Some("10"));
+        assert_eq!(get("AETHER_MASQUE_H2_KEEPALIVE_TIMEOUT_SECS").as_deref(), Some("15"));
+        assert_eq!(get("AETHER_IRONCLAD_PORT").as_deref(), Some("8080"));
+        assert_eq!(get("AETHER_MASQUE_MTU").as_deref(), Some("1400"));
+        p.masque_mtu = Some(500);
+        assert!(validate(&p).is_err());
+        p.masque_mtu = Some(1501);
+        assert!(validate(&p).is_err());
+        p.masque_mtu = Some(1500);
+        p.ironclad_port = Some(0);
+        assert!(validate(&p).is_err());
+    }
+
+    #[test]
+    fn tor_and_psiphon_extended_options_emit() {
+        let mut p = ConnectionProfile {
+            engine_tor_mode: EngineTorMode::Tor,
+            engine_tor_http: Some("127.0.0.1:1822".into()),
+            engine_tor_bridge_secs: Some(300),
+            engine_tor_check: Some("check.torproject.org:443".into()),
+            engine_tor_log: Some("debug".into()),
+            engine_psiphon_mode: EnginePsiphonMode::Psiphon,
+            engine_psiphon_http: Some("127.0.0.1:1823".into()),
+            psiphon_config: Some("/data/psiphon.json".into()),
+            psiphon_cdn_ips: Some("104.16.0.1,104.16.0.2".into()),
+            psiphon_cdn_sni: Some("cdn.example.com".into()),
+            psiphon_cdn_sets: Some("cloudflare,fastly".into()),
+            psiphon_dir: Some("/data/psiphon".into()),
+            psiphon_bin: Some("/opt/psiphon".into()),
+            psiphon_server_entries: Some("/data/entries.json".into()),
+            native_lib_dir: Some("/data/lib".into()),
+            psiphon_ready_secs: Some(240),
+            ..ConnectionProfile::default()
+        };
+        assert!(validate(&p).is_ok(), "{:?}", validate(&p));
+        let args = p.as_args();
+        for (flag, value) in [
+            ("--tor-http", "127.0.0.1:1822"),
+            ("--psiphon-http", "127.0.0.1:1823"),
+            ("--psiphon-config", "/data/psiphon.json"),
+            ("--psiphon-cdn-ips", "104.16.0.1,104.16.0.2"),
+            ("--psiphon-cdn-sni", "cdn.example.com"),
+            ("--psiphon-cdn-sets", "cloudflare,fastly"),
+            ("--psiphon-dir", "/data/psiphon"),
+            ("--psiphon-bin", "/opt/psiphon"),
+            ("--psiphon-server-entries", "/data/entries.json"),
+            ("--native-lib-dir", "/data/lib"),
+        ] {
+            assert!(args_contains(&args, flag, value), "missing {flag}");
+        }
+        let env = p.environment();
+        let get = |key: &str| {
+            env.iter()
+                .find(|(k, _)| k == key)
+                .map(|(_, v)| v.clone())
+        };
+        assert_eq!(get("AETHER_TOR_BRIDGE_SECS").as_deref(), Some("300"));
+        assert_eq!(get("AETHER_TOR_CHECK").as_deref(), Some("check.torproject.org:443"));
+        assert_eq!(get("AETHER_TOR_LOG").as_deref(), Some("debug"));
+        assert_eq!(get("AETHER_PSIPHON_READY_SECS").as_deref(), Some("240"));
+        p.psiphon_cdn_sets = Some("bogus-set".into());
+        assert!(validate(&p).is_err());
+        p.psiphon_cdn_sets = Some("cloudflare, psiphon-bunny".into());
+        assert!(validate(&p).is_ok());
+        p.engine_tor_log = Some("trace".into());
+        assert!(validate(&p).is_ok());
+        p.engine_tor_log = Some("loud".into());
+        assert!(validate(&p).is_err());
+        p.engine_tor_log = None;
+        p.engine_tor_check = Some("no-port".into());
+        assert!(validate(&p).is_err());
+        p.engine_tor_check = None;
+        p.engine_tor_http = Some("127.0.0.1:1819".into());
+        assert!(validate(&p).is_err());
     }
 
     #[test]
@@ -1338,6 +2755,62 @@ mod tests {
             "--tor-reverse",
             "--tor-only",
             "--mark",
+            "--gool-classic",
+            "--gool-peer",
+            "--nat64",
+            "--peer",
+            "--wg-peer",
+            "--handshake-via",
+            "--opener",
+            "--h2-peer",
+            "--masque-sni",
+            "--ech",
+            "--ech-dns",
+            "--ech-domain",
+            "--fragment",
+            "--fragment-size",
+            "--fragment-delay",
+            "--no-data-check",
+            "--validate-secs",
+            "--startup-secs",
+            "--reconnect-secs",
+            "--tls-verify",
+            "--insecure",
+            "--tls-ciphers",
+            "--tls13-ciphers",
+            "--tls-groups",
+            "--tls-key-shares",
+            "--disable-grease",
+            "--enable-grease-sigalgs",
+            "--tls-sigalgs",
+            "--tls-cert-compression",
+            "--tls-alps",
+            "--tls-trust-anchors",
+            "--tls-server-padding",
+            "--enable-ech-grease",
+            "--disable-ocsp-stapling",
+            "--disable-sct",
+            "--disable-session-ticket",
+            "--disable-extension-permutation",
+            "--api-address",
+            "--api-sni",
+            "--api-host",
+            "--config",
+            "--wg-config",
+            "--masque-config",
+            "--routes",
+            "--keepalive",
+            "--no-profile-retry",
+            "--tor-http",
+            "--psiphon-http",
+            "--psiphon-config",
+            "--psiphon-cdn-ips",
+            "--psiphon-cdn-sni",
+            "--psiphon-cdn-sets",
+            "--psiphon-dir",
+            "--psiphon-bin",
+            "--psiphon-server-entries",
+            "--native-lib-dir",
         ] {
             assert!(!args.iter().any(|a| a == f), "unexpected {f} in {args:?}");
         }
@@ -1469,7 +2942,7 @@ mod tests {
     }
 
     #[test]
-    fn tor_reverse_rejects_wg() {
+    fn tor_reverse_rejects_wg_and_classic_gool() {
         let mut p = ConnectionProfile {
             engine_tor_mode: EngineTorMode::TorReverse,
             ..ConnectionProfile::default()
@@ -1477,7 +2950,10 @@ mod tests {
         p.protocol = Protocol::Wireguard;
         assert!(validate(&p).is_err());
         p.protocol = Protocol::Gool;
+        assert!(validate(&p).is_ok());
+        p.gool_classic = true;
         assert!(validate(&p).is_err());
+        p.gool_classic = false;
         p.protocol = Protocol::Masque;
         assert!(validate(&p).is_ok());
     }
@@ -1642,8 +3118,10 @@ mod tests {
             p.mim_peers = Some(peers.into());
             assert!(validate(&p).is_err(), "{peers}");
             p.protocol = Protocol::Gool;
+            p.gool_classic = true;
             p.wiw_peers = Some(peers.into());
             assert!(validate(&p).is_err(), "{peers}");
+            p.gool_classic = false;
             p.protocol = Protocol::Auto;
         }
         for peers in ["auto", "1.1.1.1:443", "[::1]:443,[::2]:443"] {
@@ -1683,6 +3161,16 @@ mod tests {
             "half_close_secs",
             "tcp_keepalive_secs",
             "tcp_connect_secs",
+            "validate_secs",
+            "startup_secs",
+            "reconnect_secs",
+            "wg_keepalive",
+            "wg_endpoint_cooldown_secs",
+            "wg_stale_secs",
+            "h2_keepalive_secs",
+            "h2_keepalive_timeout_secs",
+            "engine_tor_bridge_secs",
+            "psiphon_ready_secs",
         ] {
             for value in [
                 serde_json::json!(-1),
@@ -1717,5 +3205,62 @@ mod tests {
         assert_eq!(p.engine_tor_mode, EngineTorMode::Disabled);
         assert_eq!(p.engine_tor_bridges, Vec::<String>::new());
         assert_eq!(p.max_clients, None);
+        assert!(!p.gool_classic);
+        assert_eq!(p.gool_peer, None);
+        assert_eq!(p.nat64, None);
+        assert_eq!(p.peer, None);
+        assert_eq!(p.wg_peer, None);
+        assert_eq!(p.handshake_via, None);
+        assert_eq!(p.opener, None);
+        assert_eq!(p.h2_peer, None);
+        assert_eq!(p.masque_sni, None);
+        assert_eq!(p.ech, None);
+        assert_eq!(p.ech_dns, None);
+        assert_eq!(p.ech_domain, None);
+        assert!(!p.fragment);
+        assert_eq!(p.fragment_size, None);
+        assert_eq!(p.fragment_delay, None);
+        assert!(!p.no_data_check);
+        assert_eq!(p.validate_secs, None);
+        assert_eq!(p.startup_secs, None);
+        assert_eq!(p.reconnect_secs, None);
+        assert!(!p.tls_verify);
+        assert!(!p.insecure);
+        assert_eq!(p.tls_ciphers, None);
+        assert_eq!(p.tls13_ciphers, None);
+        assert_eq!(p.tls_groups, None);
+        assert_eq!(p.tls_key_shares, None);
+        assert!(!p.disable_grease);
+        assert!(!p.enable_grease_sigalgs);
+        assert_eq!(p.tls_sigalgs, None);
+        assert_eq!(p.tls_cert_compression, None);
+        assert_eq!(p.tls_alps, None);
+        assert_eq!(p.tls_trust_anchors, None);
+        assert_eq!(p.tls_server_padding, None);
+        assert!(!p.enable_ech_grease);
+        assert!(!p.disable_ocsp_stapling);
+        assert!(!p.disable_sct);
+        assert!(!p.disable_session_ticket);
+        assert!(!p.disable_extension_permutation);
+        assert_eq!(p.api_address, None);
+        assert_eq!(p.api_sni, None);
+        assert_eq!(p.api_host, None);
+        assert_eq!(p.config_path, None);
+        assert_eq!(p.wg_config_path, None);
+        assert_eq!(p.masque_config_path, None);
+        assert_eq!(p.routes_file, None);
+        assert_eq!(p.wg_keepalive, None);
+        assert!(!p.wg_no_profile_retry);
+        assert_eq!(p.engine_tor_http, None);
+        assert_eq!(p.engine_psiphon_http, None);
+        assert_eq!(p.psiphon_config, None);
+        assert_eq!(p.psiphon_cdn_ips, None);
+        assert_eq!(p.psiphon_cdn_sni, None);
+        assert_eq!(p.psiphon_cdn_sets, None);
+        assert_eq!(p.psiphon_dir, None);
+        assert_eq!(p.psiphon_bin, None);
+        assert_eq!(p.psiphon_server_entries, None);
+        assert_eq!(p.native_lib_dir, None);
+        assert_eq!(p.psiphon_ready_secs, None);
     }
 }

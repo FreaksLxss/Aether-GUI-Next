@@ -1,26 +1,26 @@
 {
-  "version": "2.1.0",
+  "version": "2.5.0",
   "repository": "CluvexStudio/Aether",
   "assets": {
     "windows-x86_64": {
       "name": "aether-windows-x86_64.zip",
-      "sha256": "16221819f57b1519302dec4488ff2890a1e64ebab233ed27a289be167138677b"
+      "sha256": "5e1200abf0c4ad0ed26677d4af8622b08aa4adb8005abd9bd28ed1e03102ed0e"
     },
     "linux-x86_64": {
       "name": "aether-linux-x86_64-musl.tar.gz",
-      "sha256": "db70a0f5258ae27695d4f14e98f88049e761c1985908582a941d25e57febbf5b"
+      "sha256": "83e4461c42ce063cfa89e0c3ba4bebfbd9509fae539ca9b234c32bc3a574d465"
     },
     "linux-aarch64": {
       "name": "aether-linux-aarch64-musl.tar.gz",
-      "sha256": "8bbc8ba5dcbe01d08a63424793d55a23002e1220eb2752ab46bb61e09a5e15e9"
+      "sha256": "9641ad3fb918a67c0417ea4d64e352d348372f11027e84ebb4e17dc8e02c92f8"
     },
     "macos-x86_64": {
       "name": "aether-macos-x86_64.tar.gz",
-      "sha256": "d80e4bd11125b7b4511de454d7baf51470f7e377691b6a9ca30d29fad2685b54"
+      "sha256": "0658c11e825fa57c08476575c26ac6b8b612f9e122e863ff79dc4351796b69a4"
     },
     "macos-aarch64": {
       "name": "aether-macos-arm64.tar.gz",
-      "sha256": "4cb73361301ccf87f6b15eedb1c058a7cc0fb41508dc1943f307439ed6774881"
+      "sha256": "5fc34b2d784584434363870ed80532a73c075f9cb8408613cf664ebf42816158"
     }
   }
 }

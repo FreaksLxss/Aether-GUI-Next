@@ -1,5 +1,5 @@
 {
   "bundle": {
-    "resources": ["binaries/engine/aether", "binaries/engine/pt/lyrebird", "binaries/tor", "binaries/wintun.dll"]
+    "resources": ["binaries/engine/aether", "binaries/engine/pt/lyrebird", "binaries/engine/pt/psiphon-tunnel-core", "binaries/engine/LICENSES", "binaries/tor", "binaries/wintun.dll"]
   }
 }
