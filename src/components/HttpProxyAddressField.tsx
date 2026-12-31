@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { useConnectionStore } from "@/state/connectionStore";
-import { validateDnsServers } from "@/lib/validators";
+import { validateHttpProxyAddress } from "@/lib/validators";
 
 export function HttpProxyAddressField({ id }: { id?: string }) {
   const addr = useConnectionStore((s) => s.profile.http_proxy_address);
@@ -11,7 +11,7 @@ export function HttpProxyAddressField({ id }: { id?: string }) {
   const [err, setErr] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(null);
   const validate = (v: string | null) => {
-    const e = validateDnsServers(v);
+    const e = validateHttpProxyAddress(v);
     setErr(e);
     if (e) {
       if (timerRef.current) clearTimeout(timerRef.current);
@@ -29,7 +29,7 @@ export function HttpProxyAddressField({ id }: { id?: string }) {
           const v = e.target.value.trim();
           const next = v ? v : null;
           setAddr(next);
-          if (err) setErr(validateDnsServers(next));
+          if (err) setErr(validateHttpProxyAddress(next));
         }}
         onBlur={() => validate(addr)}
         placeholder="127.0.0.1:1818 (off)"

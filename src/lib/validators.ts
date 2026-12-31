@@ -200,6 +200,12 @@ export function validateDnsServers(v: string | null): string | null {
   return res.error.issues[0]?.message ?? "Invalid DNS servers";
 }
 
+export function validateHttpProxyAddress(v: string | null): string | null {
+  const res = httpProxyAddressSchema.safeParse(v);
+  if (res.success) return null;
+  return res.error.issues[0]?.message ?? "Invalid HTTP proxy address";
+}
+
 export function validateRouteRules(rules: string[]): string | null {
   for (const r of rules) {
     const res = routeRuleSchema.safeParse(r);
