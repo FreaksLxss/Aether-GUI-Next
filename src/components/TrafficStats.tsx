@@ -48,8 +48,7 @@ export function TrafficStats({ onOpenActive }: { onOpenActive?: () => void }) {
         "flex w-full max-w-[320px] flex-col gap-3 bg-surface-2 px-5 py-5 ring-1 ring-border overflow-hidden",
         !isConnected && "opacity-60",
       )}
-      role="status"
-      aria-live="polite"
+      role="group"
       aria-label={
         isConnected
           ? `Upload ${formatRate(txRate)}, download ${formatRate(rxRate)}, total ${formatBytes(total)}`

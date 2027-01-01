@@ -62,6 +62,12 @@ export function TextSetting({
   const setField = useConnectionStore((s) => s.setField);
   const locked = useLocked();
   const [err, setErr] = useState<string | null>(null);
+  const [draft, setDraft] = useState(value ?? "");
+  const [prevValue, setPrevValue] = useState(value);
+  if (value !== prevValue) {
+    setPrevValue(value);
+    if ((value ?? "") !== draft.trim()) setDraft(value ?? "");
+  }
   const timerRef = useRef<ReturnType<typeof setTimeout>>(null);
   const id = `aether-field-${String(field)}`;
   const runValidate = (v: string | null) => {
@@ -77,15 +83,16 @@ export function TextSetting({
       <Input
         id={id}
         type="text"
-        value={value ?? ""}
+        value={draft}
         disabled={locked}
         onChange={(e) => {
+          setDraft(e.target.value);
           const v = e.target.value.trim();
           const next = v ? v : null;
           setField(field, next as ConnectionProfile[typeof field]);
           if (err) setErr(validate ? validate(next) : null);
         }}
-        onBlur={() => runValidate(value)}
+        onBlur={() => { setDraft(value ?? ""); runValidate(value); }}
         placeholder={placeholder}
         aria-invalid={!!err}
         className={`h-9 rounded-[35px] bg-black/20 font-mono text-[11px] ring-1 ring-inset focus-visible:ring-primary ${err ? "ring-status-error" : "ring-white/[0.07]"}`}
